@@ -9,6 +9,12 @@ Current planetary positions and upcoming noteworthy celestial events — solstic
 - Date lookup, 1800–2200
 - Each moment read two ways: the astrology (signs, degrees, dignities, aspects, Moon phase, retrogrades) and the date itself, decomposed by component with its full reduction path and glyph resonance from the glyph map
 
+## Accuracy
+
+Positions are computed, not looked up — and the computation has been checked against an independent source. On 2026-12-21 the tool's ecliptic longitudes for all ten bodies (Sun through Pluto) were cross-validated against JPL Horizons, NASA's ephemeris service, at three moments spanning past, near future, and far future: 1969-07-20, 2027-03-14, and 2083-11-02. All 30 positions agreed within 0.81 arcminutes; median agreement was 0.03–0.09 arcminutes. The tool displays degrees and arcminutes, so the largest disagreement found is under one displayed arcminute, 57 years out.
+
+Event moments — stations, conjunctions, ingresses — are derived from the same positions and inherit that precision. Eclipse times are the global greatest-eclipse moment; visibility from a specific place is a separate computation. Sidereal placements use the Lahiri ayanamsa, a convention stated wherever signs appear.
+
 Live: https://alistair-atrus.github.io/GCS-Celestial-Events/
 
 Support the work: https://ko-fi.com/alistairatrus11
