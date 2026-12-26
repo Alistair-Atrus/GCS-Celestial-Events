@@ -8,6 +8,7 @@ Current planetary positions and upcoming noteworthy celestial events — solstic
 - Your timezone, detected or chosen — readings decompose the date where you stand
 - Date lookup, 1800–2200
 - Each moment read two ways: the astrology (signs, degrees, dignities, aspects, Moon phase, retrogrades) and the date itself, decomposed by component with its full reduction path and glyph resonance from the glyph map
+- The date's root is sounded at the Moon's register — fifteen registers through each half-lunation — so the whole glyph map is reachable; every tight aspect, major and minor harmonic alike, sounds its own glyph in the same register, forming an alignment chord
 
 ## Accuracy
 
