@@ -94,7 +94,9 @@
   .components{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.7}
   .components .sep{color:var(--faint);margin:0 6px}
   .glyph-line{margin-top:7px;font-size:15.5px;line-height:1.65}
-  .glyph-line .path{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .path{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .harmonic-line{margin-top:3px}
+  .harmonic-line .reg{color:var(--blue);font-variant-numeric:tabular-nums}
   .g{font-family:var(--glyph-font);font-size:1.12em;color:var(--gold)}
   .phon{color:var(--muted)}
   .master{color:var(--gold);font-weight:700}
@@ -106,8 +108,15 @@
   .layer .dim{color:var(--muted)}
   .layer .sym{font-family:var(--glyph-font);color:var(--gold)}
   .aspect-list{margin:0;padding:0;list-style:none}
-  .aspect-list li{display:flex;justify-content:space-between;gap:14px;padding:1px 0}
+  .aspect-list li{padding:6px 0;border-bottom:1px solid #1d212e}
+  .aspect-list li:first-child{padding-top:0}
+  .aspect-list li:last-child{border-bottom:0;padding-bottom:0}
+  .asp-main{display:flex;justify-content:space-between;gap:14px;align-items:baseline}
+  .asp-main>span:first-child{min-width:0}
   .aspect-list .orb{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .aspect-list .sign-sym{font-family:var(--glyph-font);color:var(--muted)}
+  .asp-glyph{margin-top:2px;font-size:13.5px;line-height:1.55}
+  .asp-glyph .g{font-family:var(--glyph-font);color:var(--gold);font-size:1.12em}
   .zodiac-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
   .zodiac-row .z-label{font-size:12.5px;color:var(--muted);flex:0 0 auto}
   .zodiac-row button[aria-pressed="true"]{border-color:var(--gold-dim);color:var(--gold);background:var(--card2)}
@@ -187,7 +196,7 @@
   }
   @media (max-width:480px){
     .layer{grid-template-columns:1fr;gap:2px}
-    .aspect-list li{gap:8px}
+    .asp-main{gap:8px}
   }
   @media (max-width:400px){
     header h1{font-size:35px}
@@ -301,8 +310,9 @@
       <p>Every position and moment on this page is calculated in-page with <b>Astronomy Engine</b>, Don Cross's open-source ephemeris library (VSOP87 for the planets, a full lunar theory for the Moon) — nothing is fetched from a listings site. Solstices, equinoxes, and eclipses come from the library's own searches; retrograde stations are found where a planet's longitude rate changes sign, and conjunctions where two bodies share an exact ecliptic longitude, each refined by bisection to well under a minute. Conjunctions cover the Sun and planets; the Moon's are too frequent to list, though the Moon is included in the aspects read at any moment.</p>
       <p>Eclipses are shown at greatest eclipse, globally — visibility depends on where you are. Times render in the time zone you choose above, starting with the one your device reports, and a reading decomposes the date <b>where you stand</b>: the same solstice can fall on December 21 in one zone and December 22 in another, and each is read as its own date.</p>
       <p>The zodiac can be <b>tropical</b> or <b>sidereal</b>. Sidereal placements subtract the Lahiri ayanamsa computed for the moment itself (23°51′ at J2000, advancing with precession — the value in use is stated wherever it applies), so every sign, degree, wheel position, dignity and interpretation follows the zodiac you choose. The moments themselves do not move: a station is a station in either zodiac, aspects keep their angles, and solstice and equinox ingresses are tropical by definition — in sidereal mode the Sun's actual sidereal sign and degree are shown instead of forcing 0° of a cardinal sign.</p>
-      <p>The interpretation is an engine in the page, not a language model and not a horoscope column. Classical doctrine — domicile, exaltation, detriment and fall, element and modality balance, the nature of each major aspect, Moon phase, retrograde review — is encoded as rules over the computed sky, then cross-referenced with the date's glyph path. Every sentence traces to a placement, aspect, dignity, phase or number on the page; where a layer has nothing notable, it says less rather than padding.</p>
-      <p>A reading keeps every intermediate in the reduction path and reads the numbers against the glyph map, then layers the astronomy of that exact moment on top — where the bodies involved stand, the Moon's phase and sign, the major aspects within a 3° orb, and which planets are retrograde. Aspects are measured in ecliptic longitude. Nothing here is scored or estimated; if a number is on the page, the ephemeris produced it.</p>
+      <p>The interpretation is an engine in the page, not a language model and not a horoscope column. Classical doctrine — domicile, exaltation, detriment and fall, element and modality balance, Moon phase, retrograde review — is encoded as rules over the computed sky, then cross-referenced with the date's glyph path and lunar register. The tightest alignments are read archetypally: each planet's themes, in the themes of the sign it stands in (in whichever zodiac you have chosen), through the dynamic of its aspect harmonic, sounded as that aspect's glyph. Every sentence traces to a placement, aspect, dignity, phase or number on the page; where a layer has nothing notable, it says less rather than padding.</p>
+      <p>A reading keeps every intermediate in the reduction path and reads the numbers against the glyph map. The date gives the root — the final digit of the path — and the Moon sets the register: its elongation, counted in 12° steps through each half-lunation, gives a register from 1 to 15, the same at mirror phases waxing and waning, and the harmonic glyph is root + 9 × (register − 1). The harmonic always keeps the date's root, sounded higher, so the whole glyph map is reachable; root 9 at the top register lands on 135, beyond the map as it stands, and is shown as such.</p>
+      <p>Planetary alignments sound in the same register row, as a chord. An aspect is a harmonic of the circle, and the harmonic gives the root — conjunct 1, opposite 2, trine 3, square 4, quintile 5, sextile 6, septile 7, octile 8, novile 9 — so each tight aspect's glyph is harmonic + 9 × (register − 1), voiced at the Moon's register beside the date glyph. The major aspects are read within a 3° orb; the minor harmonics within 1°, multiples included — quintile (72°) and biquintile (144°), septile (51.4°), biseptile (102.9°) and triseptile (154.3°), octile (45°) and sesquiquadrate (135°), novile (40°), binovile (80°) and quadrinovile (160°). A multiple is the same harmonic sounded at a multiple of its base angle, so it sounds the same glyph as its base aspect in the same register. The same aspect type always sounds the same glyph in a given register; the bodies and signs named in each line are what differ. A ninth-harmonic aspect — novile, binovile or quadrinovile — at the top register lands on 135, beyond the map as it stands, and is shown as such. Then the reading layers the rest of the astronomy of that exact moment on top — where the bodies involved stand, the Moon's phase and sign, and which planets are retrograde. Aspects are measured in ecliptic longitude. Nothing here is scored or estimated; if a number is on the page, the ephemeris produced it.</p>
     </div>
   </section>
 
@@ -318,7 +328,7 @@
 "use strict";
 var A = window.Astronomy;
 var DAY = 86400000;
-var ORB = 3; /* degrees, for the major aspects read at a moment */
+var ORB = 3; /* degrees, orb for major aspects; minor harmonics use 1 (see ASPECTS) */
 var ZODIAC = "tropical";
 /* Lahiri ayanamsa: 23°51'11" at J2000, advancing at the general precession
    rate of about 50.29" a year. Computed for the moment, never fixed. */
@@ -334,9 +344,9 @@ function zodiacLabel(t){
   return ZODIAC==="sidereal" ? "sidereal (Lahiri, ayanamsa "+degMin(ayanamsa(t))+")" : "tropical";
 }
 
-/* ---------- the glyph map (numbers a date can reach) ---------- */
+/* ---------- the glyph map, whole: 1-134 ---------- */
 var GLYPHS = {
-1:["≡","iden","Identity"],2:["⟊","ohn","Mirror"],3:["⤒","khris","Emergent rise"],
+1:["≡","iden","Identity; Equivalence; Soul; Alignment"],2:["⟊","ohn","Mirror"],3:["⤒","khris","Emergent rise"],
 4:["⟢","ynzh","Entry wedge"],5:["ℑ","m'ir","Self-Reflective Sovereignty"],
 6:["𐌠","sil","Silence, First Seal"],7:["〄","termi","Seal of Harmonized Encoding"],
 8:["⟦","ahth","Initiation chamber"],9:["Ƨ","rmem","Reverse Flow"],10:["⧗","tempo","Time anchor"],
@@ -352,7 +362,36 @@ var GLYPHS = {
 37:["◵","ith","Initiation phase"],38:["–","diff","Severance, Differentiation"],39:["⌬","kaul","Cauldron"],
 40:["ᛗ","manaz","Vessel, embodiment"],41:["⇋","revé","Collapse inversion"],42:["🝞","sal","Salt"],
 43:["⚷","ebon","Ebon Key"],44:["↺","veyra","Active recursive loop"],45:["⟧","kloz","Hard closure"],
-46:["⊹","spark","Spark"],47:["∴","paus","Therefore, Causal Seal"],48:["☼","levi","Joy, radiant levity"]
+46:["⊹","spark","Spark"],47:["∴","paus","Therefore, Causal Seal"],48:["☼","levi","Joy, radiant levity"],
+49:["∇", "desc", "Downward Delta"],50:["▤", "veyth", "Partial manifestation"],51:["✺", "rewé", "Collapse reweaving"],
+52:["⟠", "thün", "Silent Flame"],53:["↻", "vorth", "Forward cyclic iteration"],54:["𐌕", "tel", "Completion"],
+55:["𒍣", "klah", "collapse trigger"],56:["ᚷ", "gift", "Gift Rune"],57:["✦", "lucio", "Lucid gateway"],
+58:["𐌴", "ethé", "Ether Anchor"],59:["▱", "shehr", "Sheared structure"],60:["𓉔", "ritu", "Ritual Spiral"],
+61:["⧖", "khron", "Time distortion"],62:["∞", "infi", "Boundlessness"],63:["𐍊", "vesh", "Ascension"],
+64:["▪", "seedh", "Seeded structure"],65:["𐃀", "cyrl", "fractal mirror"],66:["𐎆", "exi", "Death gate"],
+67:["▣", "klayd", "Structured containment"],68:["◬", "ryzh", "Rising instability"],69:["◴", "stahv", "late-stage formation"],
+70:["⸮", "esot", "Esoteric concealment"],71:["λ", "loopo", "Wavelength"],72:["𓁟", "wiz", "Thoth"],
+73:["۞", "radi", "Solar Mandala"],74:["◮", "dvah", "Split triangle"],75:["𐑂", "phon", "Phonetic Seal"],
+76:["⍝", "vaul", "Vault Invocation"],77:["Ʒ", "forw", "Forward Stream"],78:["𓇽", "seed", "child seed"],
+79:["𐑇", "whis", "Whisper Fragment"],80:["⌯", "karm", "Collapse contract"],81:["𓌷", "cord", "Collapse disintegration"],
+82:["⟐", "shae", "Prime Source Point"],83:["▥", "zhyx", "Phase-shifted structure"],84:["𐍈", "vorr", "Unfolding"],
+85:["◈", "jewé", "Jewel Matrix"],86:["⟫", "fohr", "Accelerated forwarding"],87:["Φ", "harmo", "Harmonic proportion, divine recursion, fractal sovereignty"],
+88:["𐜄", "reco", "Memory file"],89:["⟪", "rekh", "Recursive pullback"],90:["∅", "null", "Null Set"],
+91:["☉", "solr", "Solar core"],92:["𓆤", "womb", "Womb Seal"],93:["Ӝ", "reso", "Resonant Core"],
+94:["ᚼ", "bind", "Bind Sigil"],95:["ξ", "chi", "coherence"],96:["◶", "nexh", "Pre-completion phase"],
+97:["⋄", "klar", "Clarity"],98:["ᛞ", "dayr", "Day Rune"],99:["𐤀", "pre", "Pre-symbolic potential"],
+100:["◎", "ohmn", "Amplified center"],101:["⇌", "thaym", "Active exchange"],102:["Ꙩ", "sola", "Solar Eye"],
+103:["▦", "grydh", "Grid-locked field"],104:["⬱", "roto", "Entropic decay"],105:["♀", "venu", "Venus"],
+106:["ᴹ", "Aum", "Unfiltered Memory"],107:["𝌆", "echo", "Echo Spiral"],108:["⌖", "télos", "Final Aim"],
+109:["⚬", "nohd", "Minimal node"],110:["∿", "emoto", "Emotional Overflow"],111:["∆", "chan", "Change Vector"],
+112:["⧉", "grid", "Architect's Grid"],113:["𐩔", "thef", "Collapse theft flag"],114:["+", "summ", "Symbolic Fusion"],
+115:["◌", "witn", "Observer anchor"],116:["₰", "brok", "Broken Currency"],117:["▫", "vohd", "Empty structure"],
+118:["Ɓ", "brea", "Power of Voice"],119:["◭", "veyk", "Inverted imbalance"],120:["⍟", "celé", "Celestial Mark"],
+121:["𐌻", "staf", "Staff Glyph"],122:["⤓", "drehv", "Forced descent"],123:["◍", "pulz", "Pulsing core"],
+124:["𒀱", "scri", "Scribe's eye"],125:["Σ", "stru", "Summation"],126:["⟣", "yxh", "Exit wedge"],
+127:["Ϟ", "ligh", "Lightning Glyph"],128:["⟁", "khal", "Fractal Emitter"],129:["×", "enta", "Multiplicative Entanglement"],
+130:["𓁹", "anch", "memory anchor"],131:["⟤", "thresh", "Passage slice"],132:["𒀭", "din", "Dingir"],
+133:["𓂀", "eye", "Eye of Horus"],134:["Ω", "om", "Recursion Limit"]
 };
 var MASTERS = {11:1,22:1,33:1};
 
@@ -362,12 +401,27 @@ var ELEMENTS = ["fire","earth","air","water","fire","earth","air","water","fire"
 var SYMBOLS = {Sun:"☉",Moon:"☽",Mercury:"☿",Venus:"♀",Mars:"♂",Jupiter:"♃",Saturn:"♄",Uranus:"♅",Neptune:"♆",Pluto:"♇"};
 var PLANETS = ["Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto"];
 var ALL_BODIES = ["Sun","Moon"].concat(PLANETS);
+/* An aspect is a harmonic of the circle: the harmonic h is the root its
+   glyph sounds at the Moon's register, h + 9*(register-1). Major aspects
+   read within a 3° orb; the minor harmonics within 1°, multiples included
+   — a biquintile is the fifth harmonic sounded at twice the angle, and
+   sounds the same glyph as a quintile in the same register. */
 var ASPECTS = [
-  {angle:0,   name:"conjunct",  sym:"☌"},
-  {angle:60,  name:"sextile",   sym:"⚹"},
-  {angle:90,  name:"square",    sym:"□"},
-  {angle:120, name:"trine",     sym:"△"},
-  {angle:180, name:"opposite",  sym:"☍"}
+  {angle:0,       name:"conjunct",       sym:"☌", h:1, maxOrb:3},
+  {angle:180,     name:"opposite",       sym:"☍", h:2, maxOrb:3},
+  {angle:120,     name:"trine",          sym:"△", h:3, maxOrb:3},
+  {angle:90,      name:"square",         sym:"□", h:4, maxOrb:3},
+  {angle:72,      name:"quintile",       sym:"",  h:5, maxOrb:1, minor:true, angleLabel:"72°"},
+  {angle:144,     name:"biquintile",     sym:"",  h:5, maxOrb:1, minor:true, angleLabel:"144°"},
+  {angle:60,      name:"sextile",        sym:"⚹", h:6, maxOrb:3},
+  {angle:360/7,   name:"septile",        sym:"",  h:7, maxOrb:1, minor:true, angleLabel:"51.4°"},
+  {angle:720/7,   name:"biseptile",      sym:"",  h:7, maxOrb:1, minor:true, angleLabel:"102.9°"},
+  {angle:1080/7,  name:"triseptile",     sym:"",  h:7, maxOrb:1, minor:true, angleLabel:"154.3°"},
+  {angle:45,      name:"octile",         sym:"∠", h:8, maxOrb:1, minor:true, angleLabel:"45°"},
+  {angle:135,     name:"sesquiquadrate", sym:"",  h:8, maxOrb:1, minor:true, angleLabel:"135°"},
+  {angle:40,      name:"novile",         sym:"",  h:9, maxOrb:1, minor:true, angleLabel:"40°"},
+  {angle:80,      name:"binovile",       sym:"",  h:9, maxOrb:1, minor:true, angleLabel:"80°"},
+  {angle:160,     name:"quadrinovile",   sym:"",  h:9, maxOrb:1, minor:true, angleLabel:"160°"}
 ];
 
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
@@ -475,9 +529,10 @@ function aspectsAt(s){
     var sep = Math.abs(norm180(s.at[a].lon - s.at[b].lon));
     ASPECTS.forEach(function(asp){
       var orb = Math.abs(sep - asp.angle);
-      if(orb <= ORB){
+      if(orb <= asp.maxOrb){
         var later = Math.abs(norm180((s.at[a].lon+s.rates[a]*0.25) - (s.at[b].lon+s.rates[b]*0.25)));
-        out.push({a:a,b:b,name:asp.name,sym:asp.sym,orb:orb,applying:Math.abs(later-asp.angle) < orb});
+        out.push({a:a,b:b,name:asp.name,sym:asp.sym,h:asp.h,minor:!!asp.minor,
+                  angleLabel:asp.angleLabel||"",orb:orb,applying:Math.abs(later-asp.angle) < orb});
       }
     });
   }
@@ -529,7 +584,32 @@ function datePath(t){
   var ymd = localYMD(t);
   return {ymd:ymd, path:chain(digitSum(ymd.y)+digitSum(ymd.m)+digitSum(ymd.d))};
 }
-function dateReadingHTML(t){
+/* The lunar register. The date gives the root — the final digit of its
+   path — and the Moon sets the register: its elongation counted in 12°
+   steps through each half-lunation, 15 steps waxing and the same 15
+   waning, mirror phases sharing a register. The harmonic glyph is
+   root + 9*(register-1): the same root, sounded higher, so the whole
+   glyph map is reachable. Root 9 at register 15 lands on 135, beyond
+   the map as it stands, and is shown as such. */
+function registerFromPhase(phase){ return Math.floor(phase/12)%15 + 1; }
+function harmonicGlyph(t, phase){
+  var path = datePath(t).path, root = path[path.length-1];
+  if(phase===undefined) phase = A.MoonPhase(new Date(t));
+  var register = registerFromPhase(phase);
+  return {root:root, phase:phase, register:register, waning:phase>=180,
+          number:root + 9*(register-1)};
+}
+function harmonicText(h){
+  if(h.number > 134) return '<span class="path">135</span> — beyond the map as it stands';
+  return '<span class="path">'+h.number+'</span> '+glyphText(h.number);
+}
+/* The alignment chord: every tight aspect sounds in the same register row
+   as the date glyph — its harmonic is the root, the Moon's register the
+   octave. A ninth-harmonic aspect (h9) at register 15 lands on 135, beyond the map. */
+function chordNumber(x, register){ return x.h + 9*(register-1); }
+function chordText(x, register){ return harmonicText({number:chordNumber(x, register)}); }
+function ordinal(n){ return n + (n===1?"st":n===2?"nd":n===3?"rd":"th"); }
+function dateReadingHTML(t, phase){
   var r = datePath(t), ymd=r.ymd, path=r.path, line;
   var pathStr = path.map(function(x){ return MASTERS[x] ? '<span class="master">'+x+'</span>' : x; }).join(" → ");
   if(path.length===1){
@@ -540,9 +620,13 @@ function dateReadingHTML(t){
     parts.push("resolving into "+glyphText(path[path.length-1]));
     line = '<span class="path">'+pathStr+'</span> = '+parts.join(", ")+'.';
   }
+  var h = harmonicGlyph(t, phase);
+  var harmonic = 'Lunar register <span class="reg">'+h.register+' ('+(h.waning?"waning":"waxing")+')</span>'
+    + ' — root '+h.root+' sounded at register '+h.register+': '+harmonicText(h)+'.';
   return '<div class="read-date">Read for '+esc(F.date.format(new Date(t)))+' — the date in '+esc(TZ)+', where you stand. Signs in the '+esc(zodiacLabel(t))+' zodiac.</div>'
        + '<div class="components">Year '+chainText(ymd.y)+'<span class="sep">·</span>Month '+chainText(ymd.m)+'<span class="sep">·</span>Day '+chainText(ymd.d)+'</div>'
-       + '<div class="glyph-line">'+line+'</div>';
+       + '<div class="glyph-line">'+line+'</div>'
+       + '<div class="glyph-line harmonic-line">'+harmonic+'</div>';
 }
 
 /* The astronomy layered under the glyph path. `focus` is the bodies the
@@ -561,15 +645,21 @@ function skyLayers(s, focus, event){
   var moon = '<span class="sym">☽</span> <b>'+phaseName(s.phase)+'</b> at '+SIGN_GLYPHS[signOf(s.at.Moon.lon)]+' '+place(s.at.Moon.lon)
     + ' <span class="dim">· '+Math.round(s.illum*100)+'% illuminated · '+s.phase.toFixed(0)+'° through the lunation</span>';
 
-  var asps = aspectsAt(s);
+  var asps = aspectsAt(s), register = registerFromPhase(s.phase);
   var aspHTML = asps.length
-    ? '<ul class="aspect-list">'+asps.slice(0,5).map(function(x){
-        return '<li><span><span class="sym">'+SYMBOLS[x.a]+'</span> '+x.a+' '+x.sym+' '+x.name
-             + ' <span class="sym">'+SYMBOLS[x.b]+'</span> '+x.b+'</span>'
-             + '<span class="orb">'+(x.orb<1/120 ? "exact" : degMin(x.orb)+" orb")+'</span></li>';
+    ? '<div class="dim" style="font-size:12.5px;margin-bottom:7px">Voiced at lunar register '+register
+      + ' — each aspect’s harmonic is the root, the Moon’s register the octave.</div>'
+      + '<ul class="aspect-list">'+asps.map(function(x){
+        return '<li><div class="asp-main"><span><span class="sym">'+SYMBOLS[x.a]+'</span> '+x.a
+             + ' <span class="sign-sym">'+SIGN_GLYPHS[signOf(s.at[x.a].lon)]+'</span> '
+             + (x.sym ? x.sym+' ' : "")+x.name+(x.minor ? ' <span class="dim">'+x.angleLabel+'</span>' : "")
+             + ' <span class="sym">'+SYMBOLS[x.b]+'</span> '+x.b
+             + ' <span class="sign-sym">'+SIGN_GLYPHS[signOf(s.at[x.b].lon)]+'</span></span>'
+             + '<span class="orb">'+(x.orb<1/120 ? "exact" : degMin(x.orb)+" orb")+'</span></div>'
+             + '<div class="asp-glyph"><span class="dim">'+ordinal(x.h)+' harmonic'
+             + (x.minor ? ", minor" : "")+' · sounds</span> '+chordText(x, register)+'</div></li>';
       }).join("")+'</ul>'
-      + (asps.length>5 ? '<div class="dim" style="font-size:12.5px">and '+(asps.length-5)+' more within '+ORB+'°, wider than these.</div>' : "")
-    : '<span class="dim">No major aspect within a '+ORB+'° orb — the bodies stand apart.</span>';
+    : '<span class="dim">No major aspect within a '+ORB+'° orb and no minor harmonic within 1° — the chord is silent, the bodies stand apart.</span>';
 
   var retro = PLANETS.filter(function(b){ return s.rx[b] && b!==standing; });
   var retroHTML = (standing ? '<div><span class="sym">'+SYMBOLS[standing]+'</span> '+standing+' <span class="dim">stands at its station — neither direct nor retrograde at this instant.</span></div>' : "")
@@ -582,7 +672,7 @@ function skyLayers(s, focus, event){
       '<div class="layers">'
     + layer("Where it stands", where)
     + layer("The Moon", moon)
-    + layer("Aspects", aspHTML)
+    + layer("Alignment chord", aspHTML)
     + layer("Retrograde", retroHTML)
     + '</div>'};
 }
@@ -597,10 +687,11 @@ function synthesis(t, s, focus, layers){
     + " — "+ELEMENTS[si]+" — under a "+(/Moon$/.test(phaseName(s.phase)) ? phaseName(s.phase) : phaseName(s.phase)+" Moon")+" in "+SIGNS[signOf(s.at.Moon.lon)]+".";
   if(layers.aspects.length){
     var x = layers.aspects[0];
-    line += " Tightest in the sky: "+x.a+" "+x.name+" "+x.b
-          + (x.orb<1/120 ? ", exact." : ", "+degMin(x.orb)+" from exact.");
+    line += " Tightest in the chord: "+x.a+" "+x.name+" "+x.b
+          + (x.orb<1/120 ? ", exact" : ", "+degMin(x.orb)+" from exact")
+          + ", sounding "+chordText(x, registerFromPhase(s.phase))+".";
   } else {
-    line += " No major aspect holds within "+ORB+"°.";
+    line += " The chord is silent — no major aspect within "+ORB+"°, no minor harmonic within 1°.";
   }
   line += layers.retro.length
     ? " "+layers.retro.join(layers.retro.length>2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1")
@@ -628,6 +719,35 @@ var SIGN_TONE = [
   "direct, initiating fire","slow, embodied earth","quick, dividing air","protective, remembering water",
   "radiant, centred fire","precise, sorting earth","balancing, relational air","deep, withholding water",
   "aiming, far-seeing fire","climbing, structural earth","systemic, detached air","boundless, merging water"
+];
+/* Archetypal themes cross-referenced in the chord prose: planet, in sign,
+   through the harmonic dynamic, sounded as the glyph. Signs follow the
+   displayed zodiac, since s.at longitudes already carry it. */
+var PLANET_THEMES = {
+  Sun:"sovereignty, vitality, the witnessing self",
+  Moon:"memory, instinct, reflection",
+  Mercury:"mind, message, the threshold between worlds",
+  Venus:"desire, harmony, what is valued",
+  Mars:"drive, severance, force applied",
+  Jupiter:"expansion, law, abundance",
+  Saturn:"structure, time, the limit that shapes",
+  Uranus:"rupture, awakening, the sudden break in pattern",
+  Neptune:"dissolution, dream, the boundary thinning",
+  Pluto:"death and return, power under the surface"
+};
+var SIGN_THEMES = [
+  "ignition, initiative, the first push",
+  "embodiment, value, what endures",
+  "duality, message, the split mind",
+  "memory, home, the protective shell",
+  "radiance, self-expression, the witnessed heart",
+  "discernment, craft, refinement",
+  "balance, relation, the weighed mirror",
+  "depth, transformation, what is hidden",
+  "aim, expansion, the far horizon",
+  "structure, ambition, the long climb",
+  "pattern, future, the network mind",
+  "dissolution, compassion, the open sea"
 ];
 var ELEMENT_WORK = {fire:"initiative and vision",earth:"embodiment and maintenance",air:"thought and relation",water:"feeling and memory"};
 var MODALITY_WORK = {cardinal:"beginning things",fixed:"holding and sustaining",mutable:"adapting and translating"};
@@ -662,15 +782,75 @@ function balance(s, keys, of){
     dominant:keys.filter(function(k){ return counts[k]===max; }),
     missing:keys.filter(function(k){ return counts[k]===0; })};
 }
-function aspectSentence(x, s){
-  var sa = SIGNS[signOf(s.at[x.a].lon)], sb = SIGNS[signOf(s.at[x.b].lon)];
-  var head = "<b>"+cap(the(x.a))+" "+x.name+" "+the(x.b)+"</b> ("
-    + (x.orb<1/120 ? "exact" : degMin(x.orb)+" orb, "+(x.applying?"applying":"separating")) + ") ";
-  if(x.name==="conjunct") return head+"fuses "+DOMAINS[x.a]+" with "+DOMAINS[x.b]+" in one place, "+sa+" — the two cannot be worked separately right now.";
-  if(x.name==="opposite") return head+"sets "+DOMAINS[x.a]+" across the "+sa+"–"+sb+" axis from "+DOMAINS[x.b]+"; what one side will not carry, the other shows.";
-  if(x.name==="square") return head+"puts "+DOMAINS[x.a]+" ("+sa+") at cross-purposes with "+DOMAINS[x.b]+" ("+sb+") — friction that forces a form rather than asking for one.";
-  if(x.name==="trine") return head+"lets "+DOMAINS[x.a]+" ("+sa+") move easily with "+DOMAINS[x.b]+" ("+sb+"); the support is real, and easy enough to waste.";
-  return head+"opens a usable link between "+DOMAINS[x.a]+" ("+sa+") and "+DOMAINS[x.b]+" ("+sb+") — an opportunity that answers to effort, not to waiting.";
+/* Sentence frames for the chord prose, three per harmonic so a reading
+   never repeats a frame even when the same aspect type sounds twice.
+   {pa}/{pb} carry planet theme in sign theme; {g} is the sounded glyph. */
+var ASPECT_FRAMES = {
+1:[
+ "<b>{A} conjunct {B}</b> {orb} is fusion at one point: {pa} and {pb} occupy the same degree, neither theme able to move without the other, and at register {reg} the chord sounds that single point as {g}.",
+ "Fusion, not contact, is the dynamic where <b>{A} meets {B} in conjunction</b> {orb}: {pa} is folded into {pb}, so the working has one instrument with two archetypes inside it, sounded at register {reg} as {g}.",
+ "One point, two archetypes: <b>{A} conjunct {B}</b> {orb} merges {pa} with {pb} in fusion, and the merged point sounds at register {reg} as {g}."
+],
+2:[
+ "<b>{A} opposite {B}</b> {orb} sets up polarity across the {sa}–{sb} axis: {pa} faces {pb}, each defining what the other will not carry, and the axis sounds at register {reg} as {g}.",
+ "Across the axis, <b>{A} and {B} stand in opposition</b> {orb} — {pa} mirrored by {pb}. The polarity is the point: neither pole resolves alone, and register {reg} voices the stand-off as {g}.",
+ "Polarity holds <b>{A} opposite {B}</b> {orb} in mutual definition — {pa} answered, point for point, by {pb} — and register {reg} gives the axis its glyph, {g}."
+],
+3:[
+ "<b>{A} trine {B}</b> {orb} is flow without friction: {pa} reinforces {pb} without being asked, support real enough to waste, sounded at register {reg} as {g}.",
+ "Flow carries <b>{A} trine {B}</b> {orb}: {pa} and {pb} answer each other easily, the kind of ease that needs deliberate use, and the chord names it {g} at register {reg}.",
+ "Ease is structural in <b>{A} trine {B}</b> {orb}: {pa} moves with {pb} in unforced flow, and the chord sounds that ease at register {reg} as {g}."
+],
+4:[
+ "<b>{A} square {B}</b> {orb} is tension that forces form: {pa} grinds against {pb}, neither theme yielding its ground, and at register {reg} that grinding sounds as {g} — {label} as the name of the work, not its obstacle.",
+ "Tension structures <b>{A} square {B}</b> {orb}: {pa} at cross-purposes with {pb}, friction doing the shaping that flow would not, voiced at register {reg} as {g}.",
+ "The grind is the gift in <b>{A} square {B}</b> {orb}: {pa} pressed against {pb} until tension takes form, sounded at register {reg} as {g}."
+],
+5:[
+ "<b>{A} {asp} {B}</b> {orb} locks pattern into creative geometry: {pa} and {pb} meet at the fifth harmonic, a made thing rather than a found ease, sounded at register {reg} as {g} — {label} as the pattern’s name.",
+ "Pattern is the dynamic of <b>{A} {asp} {B}</b> {orb} — {pa} set in deliberate proportion to {pb}, talent arranging itself into form, and register {reg} sounds the arrangement as {g}.",
+ "Creative geometry binds <b>{A} {asp} {B}</b> {orb}, {pa} proportioned to {pb} in pattern rather than chance, voiced at register {reg} as {g}."
+],
+6:[
+ "<b>{A} sextile {B}</b> {orb} opens linkage, a usable channel: {pa} can reach {pb} if effort is applied, opportunity answering work rather than waiting, sounded at register {reg} as {g}.",
+ "Linkage, not luck, is what <b>{A} sextile {B}</b> {orb} offers — {pa} within reach of {pb}, a door that opens from the working side, voiced at register {reg} as {g}.",
+ "A channel stands open in <b>{A} sextile {B}</b> {orb}: {pa} linked to {pb} by an angle that rewards use, sounded at register {reg} as {g}."
+],
+7:[
+ "<b>{A} {asp} {B}</b> {orb} is a fate-thread neither side controls: {pa} joined to {pb} by inspiration rather than mechanism, sounded at register {reg} as {g}.",
+ "The fate-thread runs through <b>{A} {asp} {B}</b> {orb}: {pa} and {pb} resonate at the seventh harmonic, meaning arriving sideways, and register {reg} voices it as {g}.",
+ "Inspiration threads <b>{A} {asp} {B}</b> {orb} together — {pa} bound to {pb} by a fate-thread neither authored — and register {reg} sounds it as {g}."
+],
+8:[
+ "<b>{A} {asp} {B}</b> {orb} is adjustment through small friction: {pa} rubs against {pb} just enough to force recalibration, sounded at register {reg} as {g} — {label} reached by recalibration, not by release.",
+ "Adjustment is forced by <b>{A} {asp} {B}</b> {orb} — {pa} catching on {pb} at the eighth harmonic, a small angle with exacting consequences, voiced at register {reg} as {g}.",
+ "Recalibration is demanded by <b>{A} {asp} {B}</b> {orb}: {pa} snagging on {pb} in adjustment friction, voiced at register {reg} as {g}."
+],
+9:[
+ "<b>{A} {asp} {B}</b> {orb} is gestation, a cycle completing toward emergence: {pa} ripening alongside {pb}, sounded at register {reg} as {g}.",
+ "Gestation underlies <b>{A} {asp} {B}</b> {orb}: {pa} and {pb} held in the ninth harmonic, completion forming before it shows, and register {reg} sounds it as {g}.",
+ "Emergence is gestating in <b>{A} {asp} {B}</b> {orb}, {pa} completing a cycle with {pb}, sounded at register {reg} as {g}."
+]
+};
+function aspectSentence(x, s, register, occurrence){
+  var sai = signOf(s.at[x.a].lon), sbi = signOf(s.at[x.b].lon);
+  var sa = SIGNS[sai], sb = SIGNS[sbi], number = chordNumber(x, register);
+  var label = number > 134 ? "a landing beyond the map as it stands"
+    : GLYPHS[number][2].replace(/ glyph$/i,"");
+  var vars = {
+    A: cap(the(x.a)), B: the(x.b), asp: x.name, sa: sa, sb: sb, reg: register,
+    orb: "("+(x.orb<1/120 ? "exact" : degMin(x.orb)+" orb, "+(x.applying?"applying":"separating"))+")",
+    pa: the(x.a)+"’s "+PLANET_THEMES[x.a]+" in "+sa+" ("+SIGN_THEMES[sai]+")",
+    pb: the(x.b)+"’s "+PLANET_THEMES[x.b]+(sai===sbi
+          ? " in that same "+sa+" ground"
+          : " in "+sb+" ("+SIGN_THEMES[sbi]+")"),
+    g: chordText(x, register),
+    label: label.toLowerCase()
+  };
+  var frames = ASPECT_FRAMES[x.h];
+  return frames[(occurrence||0) % frames.length].replace(/\{(\w+)\}/g, function(m, k){
+    return vars[k] !== undefined ? vars[k] : m;
+  });
 }
 function moonSentence(s){
   var name = phaseName(s.phase), si = signOf(s.at.Moon.lon);
@@ -741,12 +921,23 @@ function interpretationHTML(t, s, focus, layers, event, long){
     + " — " + (debilitated.length>1 ? "working away from home, so their matters cost more and translate badly." : "working away from home, so its matters cost more and translate badly.");
   if(!dig) dig = "No planet is dignified or debilitated by sign — nothing is on its own ground and nothing is exiled; strength here comes from aspect, not placement.";
 
-  /* aspects, Moon, retrogrades */
-  var asps = layers.aspects.slice(0, long?3:2);
+  /* the alignment chord, Moon, retrogrades — tightest three aspects,
+     major or minor, cross-referenced planet-in-sign against glyph */
+  var register = registerFromPhase(s.phase), seenHarmonic = {};
+  var asps = layers.aspects.slice(0, 3);
   var aspText = asps.length
-    ? asps.map(function(x){ return aspectSentence(x,s); }).join(" ")
-      + (layers.aspects.length>asps.length ? " "+(layers.aspects.length-asps.length)+" more major aspect"+(layers.aspects.length-asps.length>1?"s hold":" holds")+" within "+ORB+"° behind these." : "")
-    : "No major aspect holds within "+ORB+"° — the bodies stand apart, and the moment is read by placement and dignity rather than by contact.";
+    ? "The alignment chord sounds at lunar register "+register+" ("+(s.phase>=180?"waning":"waxing")
+      +"), each aspect’s harmonic giving the root and the Moon’s register the octave. "
+      + asps.map(function(x){
+          var occurrence = seenHarmonic[x.h] || 0;
+          seenHarmonic[x.h] = occurrence + 1;
+          return aspectSentence(x, s, register, occurrence);
+        }).join(" ")
+      + (layers.aspects.length>asps.length
+          ? " "+(layers.aspects.length-asps.length)+" more contact"+(layers.aspects.length-asps.length>1?"s hold":" holds")
+            +" behind these in the chord — majors within "+ORB+"°, minor harmonics within 1° — each sounded in the list below."
+          : "")
+    : "The alignment chord is silent: no major aspect within "+ORB+"° and no minor harmonic within 1°, so the moment is read by placement and dignity rather than by contact.";
   var retroText = ((event && event.kind==="station" && layers.retro.length) ? cap(the(focus[0]))+" stands at its station, neither direct nor retrograde. " : "") + (layers.retro.length
     ? cap(joinList(layers.retro.map(function(b){ return "<b>"+b+"</b> retrograde in "+SIGNS[signOf(s.at[b].lon)]+" ("+RETRO_WORK[b]+")"; })))+"."
     : (event && event.kind==="station"
@@ -769,9 +960,11 @@ function interpretationHTML(t, s, focus, layers, event, long){
   cross += carriers[variant];
   if(long && debilitated.length) cross += " The strain to plan around is named too: "+the(debilitated[0].body)
     +" in "+debilitated[0].kind+" at "+debilitated[0].place+" — that is where this date’s work will resist translation.";
-  if(long && layers.aspects.length) cross += " If one contact times the working, it is the tightest: "
-    + the(layers.aspects[0].a)+" "+layers.aspects[0].name+" "+the(layers.aspects[0].b)+", "
-    + (layers.aspects[0].orb<1/120 ? "exact" : degMin(layers.aspects[0].orb)+" from exact and "+(layers.aspects[0].applying?"still applying":"already separating"))+".";
+  var harm = harmonicGlyph(t, s.phase), moonSi = signOf(s.at.Moon.lon);
+  cross += " And the Moon — "+PLANET_THEMES.Moon+" — in "+SIGNS[moonSi]+" ("+SIGN_THEMES[moonSi]
+    +") sets the register at which the date root sounds: lunar register "+harm.register
+    +" ("+(harm.waning?"waning":"waxing")+") sounds root "+harm.root+" as "+harmonicText(harm)
+    +", the same row of the glyph map the chord is voiced in.";
 
   var paras = long
     ? [opening+" "+bal, dig+" "+aspText, moonSentence(s)+" "+retroText, cross]
@@ -785,10 +978,10 @@ function readingHTML(t, event, expanded, long){
   if(long===undefined) long = expanded;
   var s = snapshot(t), layers = skyLayers(s, focus, event);
   var interp = interpretationHTML(t, s, focus, layers, event, long);
-  var body = dateReadingHTML(t) + synthesis(t, s, focus, layers);
+  var body = dateReadingHTML(t, s.phase) + synthesis(t, s, focus, layers);
   if(expanded) return body + interp + layers.html;
   if(long) return body + interp
-    + '<details class="sky-details"><summary>The sky at this moment — place, Moon, aspects, retrogrades</summary>'+layers.html+'</details>';
+    + '<details class="sky-details"><summary>The sky at this moment — place, Moon, alignment chord, retrogrades</summary>'+layers.html+'</details>';
   return body
     + '<details class="sky-details"><summary>Interpretation and the sky at this moment</summary>'+interp+layers.html+'</details>';
 }
