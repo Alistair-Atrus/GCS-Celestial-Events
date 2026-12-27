@@ -12,7 +12,7 @@
 <style>
   :root{
     --bg:#0c0e13; --card:#151822; --card2:#1a1e2b; --line:#262b3a;
-    --ink:#e9e4d6; --muted:#9aa1b3; --faint:#6d7488;
+    --ink:#e9e4d6; --muted:#9aa1b3; --faint:#868ea6; /* >=4.5:1 on card */
     --gold:#c9a45c; --gold-dim:#8a7340; --red:#d0836d; --blue:#8fa8c8;
     --glyph-font:"Noto Sans Symbols 2","Noto Sans Symbols","Segoe UI Symbol","Apple Symbols",serif;
   }
@@ -69,6 +69,7 @@
   .wheel-sign{fill:var(--faint);font-size:15px;font-family:var(--glyph-font)}
   .wheel-planet{fill:var(--ink);font-size:17px;font-family:var(--glyph-font)}
   .wheel-planet.rx{fill:var(--red)}
+  .wheel-planet.stationary{fill:var(--gold)}
   .wheel-planet.sun{fill:var(--gold)}
   .wheel-planet.moon{fill:var(--blue)}
 
@@ -83,7 +84,8 @@
   .body-pos{text-align:right;font-variant-numeric:tabular-nums}
   .body-pos .deg{font-size:15.5px}
   .body-pos .sign{color:var(--muted);font-size:13.5px}
-  .rx-badge{display:inline-block;margin-left:7px;padding:1px 7px;border:1px solid #5a3a32;border-radius:99px;color:var(--red);font-size:11.5px;font-weight:600;letter-spacing:.04em;vertical-align:2px}
+  .rx-badge,.stationary-badge{display:inline-block;margin-left:7px;padding:1px 7px;border:1px solid #5a3a32;border-radius:99px;color:var(--red);font-size:11.5px;font-weight:600;letter-spacing:.04em;vertical-align:2px}
+  .stationary-badge{border-color:var(--gold-dim);color:var(--gold)}
   .moon-line{margin-top:12px;font-size:14px;color:var(--muted);text-align:center}
   .moon-line b{color:var(--ink)}
 
@@ -137,6 +139,8 @@
 
   /* lookup */
   .lookup-result{margin-top:14px}
+  .lookup-notice{color:var(--gold);font-size:13.5px;margin-top:7px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .lookup-result:empty{display:none}
   .lookup-head h3{font-size:26px;line-height:1.2}
   .lookup-head .when{margin-top:5px;font-size:14.5px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -270,6 +274,7 @@
       <div class="control-note" id="lookup-note"></div>
       <div class="form-error" id="lookup-error" role="alert"></div>
     </form>
+    <p class="sr-only" id="lookup-status" aria-live="polite"></p>
     <div class="lookup-result" id="lookup-result"></div>
   </section>
 
@@ -300,7 +305,7 @@
       </div>
       <button class="btn" type="submit">Open it</button>
     </form>
-    <p class="month-status" id="month-status"></p>
+    <p class="month-status" id="month-status" aria-live="polite"></p>
     <div id="events"><div class="card computing">Computing a year of sky — positions, stations, conjunctions…</div></div>
   </section>
 
@@ -429,6 +434,7 @@ function $(id){ return document.getElementById(id); }
 /* ---------- time zone ---------- */
 var DETECTED = "UTC";
 try { DETECTED = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch(e){}
+DETECTED = canonicalZone(DETECTED) || "UTC"; /* never hand formatters an unvalidated zone */
 var TZ = DETECTED;
 var F = {}; /* formatters, rebuilt whenever the zone changes */
 
@@ -456,6 +462,34 @@ function wallToInstant(y,m,d,hh,mm){
   var want = Date.UTC(y,m-1,d,hh,mm,0), t = want;
   for(var i=0;i<3;i++) t = want - zoneOffset(t);
   return t;
+}
+function fmtWall(hh,mm){ return hh+":"+pad(mm); }
+function zoneAbbr(t){
+  try{
+    var p = new Intl.DateTimeFormat("en-US",{timeZone:TZ,timeZoneName:"short"}).formatToParts(new Date(t));
+    for(var i=0;i<p.length;i++) if(p[i].type==="timeZoneName") return p[i].value;
+  }catch(e){}
+  return "";
+}
+/* A wall time can be skipped by a DST jump or repeated by the fall back.
+   Compare what the instant actually reads as against what was asked for,
+   and say so plainly instead of shifting silently. */
+function wallNotice(y,m,d,hh,mm,t){
+  var p = wallParts(t);
+  if(p.y!==y || p.m!==m || p.d!==d || p.hh!==hh || p.mm!==mm){
+    return fmtWall(hh,mm)+" does not occur in "+TZ+" that day; read as "+fmtWall(p.hh,p.mm)
+      + ((p.y!==y||p.m!==m||p.d!==d) ? " on "+p.y+"-"+pad(p.m)+"-"+pad(p.d) : "") + ".";
+  }
+  for(var mins=-180; mins<=180; mins+=15){
+    if(!mins) continue;
+    var q = wallParts(t+mins*60000);
+    if(q.y===y && q.m===m && q.d===d && q.hh===hh && q.mm===mm){
+      var abbr = zoneAbbr(t);
+      return fmtWall(hh,mm)+" occurs twice in "+TZ+" that day; read as the "
+        + (mins<0 ? "second" : "first")+" "+fmtWall(hh,mm)+(abbr ? " ("+abbr+")" : "")+".";
+    }
+  }
+  return null;
 }
 function zoneList(){
   var list = [];
@@ -523,13 +557,19 @@ function aspectsAt(s){
   var out = [];
   for(var i=0;i<ALL_BODIES.length;i++) for(var j=i+1;j<ALL_BODIES.length;j++){
     var a=ALL_BODIES[i], b=ALL_BODIES[j];
-    var sep = Math.abs(norm180(s.at[a].lon - s.at[b].lon));
+    var diff = norm180(s.at[a].lon - s.at[b].lon), sep = Math.abs(diff);
     ASPECTS.forEach(function(asp){
       var orb = Math.abs(sep - asp.angle);
       if(orb <= asp.maxOrb){
-        var later = Math.abs(norm180((s.at[a].lon+s.rates[a]*0.25) - (s.at[b].lon+s.rates[b]*0.25)));
+        /* applying iff the orb is shrinking: derivative sign from the rates,
+           exact at any orb (a look-ahead jumps past exactness when tight) */
+        var rel = s.rates[a] - s.rates[b];
+        var dsep = diff===0 ? Math.abs(rel)
+                 : sep===180 ? -Math.abs(rel)
+                 : Math.sign(diff)*rel;
         out.push({a:a,b:b,name:asp.name,sym:asp.sym,h:asp.h,minor:!!asp.minor,
-                  angleLabel:asp.angleLabel||"",orb:orb,applying:Math.abs(later-asp.angle) < orb});
+                  angleLabel:asp.angleLabel||"",orb:orb,
+                  applying:orb>0 && Math.sign(sep-asp.angle)*dsep < 0});
       }
     });
   }
@@ -554,9 +594,14 @@ function placeAt(tropicalLon,t){ return place(dispLon(tropicalLon,t)); }
 function until(t, now){
   var ms = t-now;
   if(ms < 0) return "passed";
-  if(ms < 3600000) return "in "+Math.max(1,Math.round(ms/60000))+" min";
-  if(ms < DAY){ var h=Math.floor(ms/3600000), m=Math.round((ms%3600000)/60000); return "in "+h+"h"+(m?" "+m+"m":""); }
-  var d = Math.round(ms/DAY);
+  var totalMin = Math.round(ms/60000);
+  if(totalMin < 60) return "in "+Math.max(1,totalMin)+" min";
+  if(totalMin < 24*60){
+    var h=Math.floor(totalMin/60), m=totalMin%60;
+    return "in "+h+"h"+(m?" "+m+"m":"");
+  }
+  var a=localYMD(now), b=localYMD(t);
+  var d = Math.round((Date.UTC(b.y,b.m-1,b.d)-Date.UTC(a.y,a.m-1,a.d))/DAY);
   return d===1 ? "tomorrow" : "in "+d+" days";
 }
 
@@ -628,13 +673,17 @@ function dateReadingHTML(t, phase){
 
 /* The astronomy layered under the glyph path. `focus` is the bodies the
    moment is about; a bare date is anchored on the Sun and Moon. */
-function skyLayers(s, focus, event){
+function standingOf(event){
   /* a planet at its own station is neither direct nor retrograde at that instant */
-  var standing = (event && event.kind==="station") ? event.focus[0] : null;
+  return (event && event.kind==="station" && event.focus && event.focus.length) ? event.focus[0] : null;
+}
+function skyLayers(s, focus, event){
+  var standing = standingOf(event);
   var where = focus.map(function(b){
     var p = s.at[b], si = signOf(p.lon);
     return '<span class="sym">'+SYMBOLS[b]+'</span> <b>'+b+'</b> at '+SIGN_GLYPHS[si]+' '+place(p.lon)
-      + (s.rx[b] && b!==standing ? '<span class="rx-badge">℞ retrograde</span>' : "")
+      + (b===standing ? '<span class="rx-badge stationary-badge">stationary</span>'
+         : s.rx[b] ? '<span class="rx-badge">℞ retrograde</span>' : "")
       + ' <span class="dim">· '+ELEMENTS[si]+' · λ '+roundedLon(p.lon).toFixed(2)+'°'
       + (b!=="Sun" ? ' · lat '+(p.lat>=0?"+":"")+p.lat.toFixed(2)+'°' : "") + '</span>';
   }).join("<br>");
@@ -676,7 +725,7 @@ function skyLayers(s, focus, event){
 
 /* One line tying the glyph path to what the ephemeris actually says.
    Every clause is a computed fact; nothing is scored or inferred. */
-function synthesis(t, s, focus, layers){
+function synthesis(t, s, focus, layers, standing){
   var path = datePath(t).path, root = path[path.length-1];
   var anchor = focus[0], p = s.at[anchor], si = signOf(p.lon);
   var line = "The path resolves into "+glyphText(root)+", and it lands with "
@@ -690,10 +739,15 @@ function synthesis(t, s, focus, layers){
   } else {
     line += " The chord is silent — no major aspect within "+ORB+"°, no minor harmonic within 1°.";
   }
-  line += layers.retro.length
-    ? " "+layers.retro.join(layers.retro.length>2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1")
-      + (layers.retro.length>1 ? " are" : " is")+" retrograde."
-    : " Every planet moves direct.";
+  if(layers.retro.length){
+    line += " "+(standing ? standing+" stands at its station; " : "")
+      + layers.retro.join(layers.retro.length>2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1")
+      + (layers.retro.length>1 ? " are" : " is")+" retrograde.";
+  } else {
+    line += standing
+      ? " "+standing+" stands at its station. Nothing else is retrograde."
+      : " Every planet moves direct.";
+  }
   return '<p class="synthesis">'+line+'</p>';
 }
 
@@ -975,7 +1029,7 @@ function readingHTML(t, event, expanded, long){
   if(long===undefined) long = expanded;
   var s = snapshot(t), layers = skyLayers(s, focus, event);
   var interp = interpretationHTML(t, s, focus, layers, event, long);
-  var body = dateReadingHTML(t, s.phase) + synthesis(t, s, focus, layers);
+  var body = dateReadingHTML(t, s.phase) + synthesis(t, s, focus, layers, standingOf(event));
   if(expanded) return body + interp + layers.html;
   if(long) return body + interp
     + '<details class="sky-details"><summary>The sky at this moment — place, Moon, alignment chord, retrogrades</summary>'+layers.html+'</details>';
@@ -984,12 +1038,14 @@ function readingHTML(t, event, expanded, long){
 }
 
 /* ---------- sky display ---------- */
-function positionsHTML(s){
+function positionsHTML(s, standing){
   return ALL_BODIES.map(function(b){
-    var p = s.at[b], rx = !!s.rx[b];
+    var p = s.at[b], rx = !!s.rx[b] && b!==standing, stationary = b===standing;
     return '<div class="body-row">'
       + '<div class="body-sym'+(b==="Moon"?" moon":"")+'">'+SYMBOLS[b]+'</div>'
-      + '<div><div class="body-name">'+b+'</div>'+(rx?'<div><span class="rx-badge" style="margin:2px 0 3px">℞ retrograde</span></div>':"")
+      + '<div><div class="body-name">'+b+'</div>'
+      + (stationary?'<div><span class="rx-badge stationary-badge" style="margin:2px 0 3px">stationary</span></div>'
+         :rx?'<div><span class="rx-badge" style="margin:2px 0 3px">℞ retrograde</span></div>':"")
       + '<div class="body-sub">λ '+roundedLon(p.lon).toFixed(2)+'°'+(b!=="Sun"?' · lat '+(p.lat>=0?"+":"")+p.lat.toFixed(2)+'°':"")+'</div></div>'
       + '<div class="body-pos"><span class="deg">'+degInSign(p.lon)+'</span><br><span class="sign">'+SIGN_GLYPHS[signOf(p.lon)]+' '+SIGNS[signOf(p.lon)]+'</span></div>'
       + '</div>';
@@ -998,7 +1054,7 @@ function positionsHTML(s){
 function moonLine(s){
   return '☽ <b>'+phaseName(s.phase)+'</b> · '+Math.round(s.illum*100)+'% illuminated · '+s.phase.toFixed(0)+'° through the lunation';
 }
-function wheelSVG(s, label){
+function wheelSVG(s, label, standing){
   var C=210, R=196, Rsign=172, Rinner=148;
   function xy(lon, r){
     var a = (180-lon)*Math.PI/180; /* 0° Aries left, signs run as in a chart */
@@ -1020,7 +1076,7 @@ function wheelSVG(s, label){
     out += '<line x1="'+t1[0].toFixed(1)+'" y1="'+t1[1].toFixed(1)+'" x2="'+t2[0].toFixed(1)+'" y2="'+t2[1].toFixed(1)+'" stroke="#1d212e"/>';
   }
   /* de-conflict crowded bodies onto inner tiers */
-  var plotted = ALL_BODIES.map(function(b){ return {body:b, lon:s.at[b].lon, rx:!!s.rx[b]}; })
+  var plotted = ALL_BODIES.map(function(b){ return {body:b, lon:s.at[b].lon, rx:!!s.rx[b] && b!==standing, stationary:b===standing}; })
                           .sort(function(x,y){return x.lon-y.lon;});
   var tiers = [128,104,80], lastAt = [-99,-99,-99];
   plotted.forEach(function(p){
@@ -1030,8 +1086,8 @@ function wheelSVG(s, label){
     var k1=xy(p.lon,Rinner), k2=xy(p.lon,Rinner-9);
     out += '<line x1="'+k1[0].toFixed(1)+'" y1="'+k1[1].toFixed(1)+'" x2="'+k2[0].toFixed(1)+'" y2="'+k2[1].toFixed(1)+'" stroke="#8a7340"/>';
     var g=xy(p.lon, tiers[tier]);
-    var cls = "wheel-planet" + (p.body==="Sun"?" sun":p.body==="Moon"?" moon":p.rx?" rx":"");
-    out += '<text class="'+cls+'" x="'+g[0].toFixed(1)+'" y="'+g[1].toFixed(1)+'" text-anchor="middle" dominant-baseline="central"><title>'+p.body+" "+place(p.lon)+(p.rx?" retrograde":"")+'</title>'+SYMBOLS[p.body]+'</text>';
+    var cls = "wheel-planet" + (p.body==="Sun"?" sun":p.body==="Moon"?" moon":p.stationary?" stationary":p.rx?" rx":"");
+    out += '<text class="'+cls+'" x="'+g[0].toFixed(1)+'" y="'+g[1].toFixed(1)+'" text-anchor="middle" dominant-baseline="central"><title>'+p.body+" "+place(p.lon)+(p.stationary?" stationary":p.rx?" retrograde":"")+'</title>'+SYMBOLS[p.body]+'</text>';
   });
   return out + '</svg>';
 }
@@ -1082,7 +1138,7 @@ function computeEvents(start, end){
     if(keep(lt)) ev.push({t:lt, kind:"eclipse", tag:"Lunar eclipse",
       title: cap(le.kind)+" lunar eclipse", sym:"☽", focus:["Moon","Sun"],
       detail:"Moon at "+placeAt(pos("Moon",new Date(lt)).lon,lt)+" · greatest eclipse"
-        + (le.kind!=="penumbral" ? " · "+Math.round(le.obscuration*100)+"% obscured" : "")
+        + (le.kind!=="penumbral" && le.obscuration!==undefined ? " · "+Math.round(le.obscuration*100)+"% obscured" : "")
         + " · visibility depends on where you are"});
     le = A.NextLunarEclipse(le.peak);
   }
@@ -1092,7 +1148,8 @@ function computeEvents(start, end){
     var st = se.peak.date.getTime();
     if(keep(st)) ev.push({t:st, kind:"eclipse", tag:"Solar eclipse",
       title: cap(se.kind)+" solar eclipse", sym:"☉", focus:["Sun","Moon"],
-      detail:"Sun at "+placeAt(pos("Sun",new Date(st)).lon,st)+" · greatest eclipse · "+Math.round(se.obscuration*100)+"% obscured"
+      detail:"Sun at "+placeAt(pos("Sun",new Date(st)).lon,st)+" · greatest eclipse"
+        + (se.obscuration!==undefined ? " · "+Math.round(se.obscuration*100)+"% obscured" : "")
         + " · visibility depends on where you are"});
     se = A.NextGlobalSolarEclipse(se.peak);
   }
@@ -1143,7 +1200,7 @@ function computeEvents(start, end){
 }
 
 /* ---------- state ---------- */
-var EVENTS = [], FILTER = "all", MONTH_KEY = null, LOOKUP = null, EVENTS_READY = false, EVENTS_START = 0, EVENTS_END = 0;
+var EVENTS = [], FILTER = "all", MONTH_KEY = null, LOOKUP = null, EVENTS_READY = false, EVENTS_START = 0, EVENTS_END = 0, NEXT_KEY = null;
 
 function eventCard(e, now, isNext){
   return '<article class="card event'+(isNext?" next-card":"")+'">'
@@ -1158,17 +1215,27 @@ function eventCard(e, now, isNext){
     + '</article>';
 }
 
+function nextEvent(){
+  var now = Date.now();
+  for(var i=0;i<EVENTS.length;i++) if(EVENTS[i].t > now) return EVENTS[i];
+  return null;
+}
+function eventKey(e){ return e ? e.t+"|"+e.title : null; }
 function renderNext(){
-  if(!EVENTS.length){ $("next-section").hidden = true; return; }
+  var e = nextEvent();
+  NEXT_KEY = eventKey(e);
+  if(!e){ $("next-section").hidden = true; $("next-event").innerHTML = ""; return; }
   $("next-section").hidden = false;
-  $("next-event").innerHTML = eventCard(EVENTS[0], Date.now(), true);
+  $("next-event").innerHTML = eventCard(e, Date.now(), true);
   tickCountdown();
 }
 function tickCountdown(){
+  var e = nextEvent();
+  if(eventKey(e) !== NEXT_KEY){ renderNext(); return; } /* tab left open past the hinge */
   var el = $("countdown");
-  if(!el || !EVENTS.length) return;
-  var ms = EVENTS[0].t - Date.now();
-  if(ms<=0){ el.textContent="Now."; return; }
+  if(!el || !e) return;
+  var ms = e.t - Date.now();
+  if(ms<=0){ renderNext(); return; }
   var d=Math.floor(ms/DAY), h=Math.floor(ms%DAY/3600000), m=Math.floor(ms%3600000/60000);
   el.textContent = (d? d+(d===1?" day ":" days "):"") + h+"h "+pad(m)+"m from now";
 }
@@ -1231,8 +1298,10 @@ function relativeDays(t, from){
   return Math.abs(d)+(Math.abs(d)===1?" day ":" days ")+(d>0?"after":"before");
 }
 function renderLookup(){
-  if(!LOOKUP){ $("lookup-result").innerHTML = ""; return; }
-  var t = LOOKUP.t, e = LOOKUP.event, s = snapshot(t);
+  if(!LOOKUP){ $("lookup-result").innerHTML = ""; $("lookup-status").textContent = ""; return; }
+  var t = LOOKUP.t, e = LOOKUP.event, s = snapshot(t), standing = standingOf(e);
+  $("lookup-status").textContent = "Reading shown for "+(e ? e.title+", " : "")
+    + F.when.format(new Date(t))+" in "+TZ+".";
   var head = '<div class="card lookup-head">'
     + '<div class="kind-tag '+(e?e.kind:"")+'">'+esc(e ? e.tag : "The moment you chose")+'</div>'
     + '<h3>'+(e ? '<span style="font-family:var(--glyph-font);color:var(--gold)">'+e.sym+'</span>&nbsp; '+esc(e.title)
@@ -1240,12 +1309,13 @@ function renderLookup(){
     + '<div class="when">'+esc(F.when.format(new Date(t)))+' · '+esc(TZ)
     + ' <span style="color:var(--faint)">('+esc(new Date(t).toISOString().slice(0,16).replace("T"," "))+' UTC)</span></div>'
     + (e ? '<div class="detail">'+esc(e.detail)+'</div>' : "")
+    + (LOOKUP.notice ? '<div class="lookup-notice">'+esc(LOOKUP.notice)+'</div>' : "")
     + '</div>';
 
   var sky = '<div class="sky-grid" style="margin-top:14px">'
-    + '<div class="card"><div class="wheel-wrap">'+wheelSVG(s,"Zodiac wheel for "+F.date.format(new Date(t)))+'</div>'
+    + '<div class="card"><div class="wheel-wrap">'+wheelSVG(s,"Zodiac wheel for "+F.date.format(new Date(t)), standing)+'</div>'
     + '<p class="moon-line">'+moonLine(s)+'</p></div>'
-    + '<div class="card sky">'+positionsHTML(s)+'</div></div>';
+    + '<div class="card sky">'+positionsHTML(s, standing)+'</div></div>';
 
   var reading = '<div class="card reading"><div class="r-title">The reading</div>'+readingHTML(t, e, true)+'</div>';
 
@@ -1263,9 +1333,11 @@ function renderLookup(){
 
   $("lookup-result").innerHTML = head + sky + reading + near;
 }
-function openMoment(t, event, scroll){
-  LOOKUP = {t:t, event:event||null, nearby:computeEvents(t-45*DAY, t+45*DAY)};
-  setLookupInputs(t);
+function openMoment(t, event, scroll, opts){
+  opts = opts || {};
+  LOOKUP = {t:t, event:event||null, nearby:computeEvents(t-45*DAY, t+45*DAY),
+            dateOnly:!!opts.dateOnly, ymd:opts.ymd||null, notice:opts.notice||null};
+  setLookupInputs(t, !LOOKUP.dateOnly);
   $("lookup-error").textContent = "";
   renderLookup();
   if(scroll){
@@ -1291,7 +1363,19 @@ function applyZone(name, quiet){
   $("lookup-note").textContent = "The date and time you enter are read as wall-clock time in "+TZ+". Leave the time empty for noon.";
   renderSky();
   if(EVENTS_READY){ renderNext(); renderEvents(); }
-  if(LOOKUP){ setLookupInputs(LOOKUP.t); renderLookup(); } else { setLookupInputs(Date.now(), false); }
+  if(LOOKUP){
+    if(LOOKUP.dateOnly && LOOKUP.ymd){
+      /* a date-only lookup names a calendar date: keep it, re-read at noon here */
+      LOOKUP.t = wallToInstant(LOOKUP.ymd.y, LOOKUP.ymd.m, LOOKUP.ymd.d, 12, 0);
+      LOOKUP.notice = wallNotice(LOOKUP.ymd.y, LOOKUP.ymd.m, LOOKUP.ymd.d, 12, 0, LOOKUP.t);
+      LOOKUP.nearby = computeEvents(LOOKUP.t-45*DAY, LOOKUP.t+45*DAY);
+      setLookupInputs(LOOKUP.t, false);
+    } else {
+      LOOKUP.notice = null; /* a timed lookup names an instant; it does not move */
+      setLookupInputs(LOOKUP.t);
+    }
+    renderLookup();
+  } else { setLookupInputs(Date.now(), false); }
   return true;
 }
 
@@ -1312,7 +1396,12 @@ $("lookup-form").addEventListener("submit", function(ev){
     $("lookup-error").textContent = "The ephemeris is held to 1800–2200 here, where its positions stay trustworthy.";
     return;
   }
-  try { openMoment(wallToInstant(parts[0],parts[1],parts[2],hh,mm), null, false); }
+  try {
+    var t = wallToInstant(parts[0],parts[1],parts[2],hh,mm);
+    openMoment(t, null, false, {dateOnly:!time,
+      ymd:{y:parts[0], m:parts[1], d:parts[2]},
+      notice:wallNotice(parts[0],parts[1],parts[2],hh,mm,t)});
+  }
   catch(err){ $("lookup-error").textContent = "That moment could not be computed ("+(err.message||err)+")."; }
 });
 $("lookup-now").addEventListener("click", function(){
@@ -1380,6 +1469,7 @@ $("zod-sidereal").addEventListener("click", function(){ setZodiac("sidereal"); }
 makeFormatters();
 applyZone(DETECTED, true);
 setInterval(function(){ renderSky(); tickCountdown(); }, 60000);
+setInterval(tickCountdown, 15000);
 
 /* let the sky paint first; the year-scan takes a moment */
 setTimeout(function(){
