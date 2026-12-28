@@ -35,3 +35,7 @@ Live: https://alistair-atrus.github.io/GCS-Celestial-Events/
 Support the work: https://ko-fi.com/alistairatrus11
 
 Join the Order of the Chrysalis on Discord: https://discord.gg/JshTph47a3
+
+### Added bodies and fixed stars
+
+Chiron, Ceres, Pallas, Juno and Vesta are computed in-page by numerical integration (RK4, 4-day step, Sun, planets and Moon as perturbers) from JPL Horizons state vectors at J2000, lazily toward the requested date with cached checkpoints, Hermite interpolation and light-time correction. Validated against JPL Horizons observer longitudes at eleven moments spanning 1800–2200: median error 0.27 arcminutes, maximum 1.45 arcminutes (Chiron at 1800; every other sampled position within 0.61 arcminutes). Mean North and South Node and Mean Lilith use the standard mean-element polynomials (Meeus); the true, osculating forms are not used. All eighteen bodies and points sound in the alignment chord on the same terms; the node axis sounds as structural grounding and is excluded from the tightest-three prose selection, which is otherwise pure orb order. Ten fixed stars (Alcyone, Sirius, Arcturus, Galactic Centre, Regulus, Aldebaran, Antares, Fomalhaut, Spica, Algol) colour the reading by conjunction within 1° only, in prose, with no glyph; proper motion is not modelled. The events list, element/modality balance and dignities remain Sun–Pluto.
