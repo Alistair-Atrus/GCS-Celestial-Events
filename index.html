@@ -29,7 +29,8 @@
   button{min-height:2.5rem;font-family:inherit}
   button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
-  header{text-align:center;padding:6px 0 26px;border-bottom:1px solid var(--line)}
+  [hidden]{display:none!important}
+  header{text-align:center;padding:6px 0 4px}
   header .system{font-family:"EB Garamond",Georgia,serif;font-size:15px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);text-indent:.34em}
   header h1{font-size:42px;line-height:1.1;margin-top:10px;letter-spacing:.01em}
   header .sub{color:var(--muted);font-size:14.5px;margin-top:10px}
@@ -142,6 +143,26 @@
   .next-card h3{font-size:30px;line-height:1.15;margin-top:6px}
   .countdown{font-family:"EB Garamond",Georgia,serif;font-size:22px;color:var(--gold);margin-top:10px;font-variant-numeric:tabular-nums}
 
+  /* date search — the one control at the top: today, or a specific date */
+  .date-search{margin-top:20px}
+  .date-search .card{border-color:var(--gold-dim)}
+  .look-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .look-row h2{font-size:24px;white-space:nowrap}
+  .mode-toggle{display:flex;flex:1 1 280px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+  .mode-toggle button{
+    flex:1;appearance:none;background:transparent;border:0;color:var(--muted);
+    padding:11px 14px;font-size:15.5px;font-weight:600;cursor:pointer;min-height:2.75rem;
+  }
+  .mode-toggle button+button{border-left:1px solid var(--line)}
+  .mode-toggle button[aria-pressed="true"]{background:var(--card2);color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold-dim)}
+  .specific-panel{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .specific-panel .controls{margin-top:0}
+  .specific-panel .tz-controls{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .showing-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .showing-bar .showing{font-size:14.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:0}
+  .showing-bar .showing b{color:var(--ink);font-weight:600}
+  .showing-bar .showing:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
   /* lookup */
   .lookup-result{margin-top:14px}
   .lookup-notice{color:var(--gold);font-size:13.5px;margin-top:7px}
@@ -219,32 +240,70 @@
   <header>
     <div class="system">Glyphic Cybermancy System</div>
     <h1>Celestial Events</h1>
-    <p class="sub">The sky now, the hinges ahead, and the reading for each — computed, not fetched.</p>
+    <p class="sub">The sky today, or at any specific date — and the hinges ahead, computed, not fetched.</p>
     <p class="now" id="now"></p>
+  </header>
 
-    <form class="card controls" id="tz-form">
-      <div class="row">
-        <div class="field">
-          <label for="tz-input">Time zone — search a city or zone</label>
-          <input id="tz-input" list="tz-list" autocomplete="off" spellcheck="false" placeholder="e.g. Europe/London">
-          <datalist id="tz-list"></datalist>
+  <section class="date-search" aria-labelledby="lookup-h" id="lookup-section">
+    <div class="card">
+      <div class="look-row">
+        <h2 id="lookup-h">Look at</h2>
+        <div class="mode-toggle" role="group" aria-label="Look at today or a specific date">
+          <button type="button" id="mode-today" aria-pressed="true">Today</button>
+          <button type="button" id="mode-specific" aria-pressed="false" aria-controls="specific-panel">Specific date</button>
         </div>
-        <button class="btn primary" type="submit">Use this zone</button>
-        <button class="btn" type="button" id="tz-mine">My zone</button>
-        <button class="btn" type="button" id="tz-utc">UTC</button>
       </div>
-      <div class="control-note" id="tz-note"></div>
+
+      <div class="specific-panel" id="specific-panel" hidden>
+        <form class="controls" id="lookup-form">
+          <div class="row">
+            <div class="field">
+              <label for="lookup-date">Date <span style="color:var(--faint)">(1800–2200)</span></label>
+              <input id="lookup-date" type="date" min="1800-01-01" max="2200-12-31" required>
+            </div>
+            <div class="field" style="flex:0 1 150px">
+              <label for="lookup-time">Time <span style="color:var(--faint)">(optional)</span></label>
+              <input id="lookup-time" type="time">
+            </div>
+            <button class="btn primary" type="submit">Look at this date</button>
+          </div>
+          <div class="control-note" id="lookup-note"></div>
+          <div class="form-error" id="lookup-error" role="alert"></div>
+        </form>
+
+        <form class="controls tz-controls" id="tz-form">
+          <div class="row">
+            <div class="field">
+              <label for="tz-input">Time zone — search a city or zone</label>
+              <input id="tz-input" list="tz-list" autocomplete="off" spellcheck="false" placeholder="e.g. Europe/London">
+              <datalist id="tz-list"></datalist>
+            </div>
+            <button class="btn primary" type="submit">Use this zone</button>
+            <button class="btn" type="button" id="tz-mine">My zone</button>
+            <button class="btn" type="button" id="tz-utc">UTC</button>
+          </div>
+          <div class="control-note" id="tz-note"></div>
+          <div class="form-error" id="tz-error" role="alert"></div>
+        </form>
+      </div>
+
+      <div class="showing-bar">
+        <span class="showing" id="showing" tabindex="-1"><b>Showing today</b> — the live sky below.</span>
+        <button class="btn" type="button" id="lookup-now" hidden>Back to today</button>
+      </div>
+
       <div class="zodiac-row" role="group" aria-label="Zodiac">
         <span class="z-label">Zodiac</span>
         <button class="btn" type="button" id="zod-tropical" aria-pressed="true">Tropical</button>
         <button class="btn" type="button" id="zod-sidereal" aria-pressed="false">Sidereal · Lahiri</button>
       </div>
       <div class="control-note" id="zodiac-note"></div>
-      <div class="form-error" id="tz-error" role="alert"></div>
-    </form>
-  </header>
+    </div>
+    <p class="sr-only" id="lookup-status" aria-live="polite"></p>
+    <div class="lookup-result" id="lookup-result"></div>
+  </section>
 
-  <section aria-labelledby="sky-h">
+  <section aria-labelledby="sky-h" id="sky-section">
     <div class="sec-head"><h2 id="sky-h">The sky now</h2><span class="note" id="sky-note">geocentric ecliptic longitude · tropical zodiac</span></div>
     <div class="sky-grid">
       <div class="card">
@@ -259,28 +318,6 @@
   <section aria-labelledby="next-h" id="next-section" hidden>
     <div class="sec-head"><h2 id="next-h">The next hinge</h2></div>
     <div id="next-event"></div>
-  </section>
-
-  <section aria-labelledby="lookup-h" id="lookup-section">
-    <div class="sec-head"><h2 id="lookup-h">Look up a date</h2><span class="note">any moment, 1800–2200</span></div>
-    <form class="card controls" id="lookup-form" style="margin-top:0">
-      <div class="row">
-        <div class="field">
-          <label for="lookup-date">Date</label>
-          <input id="lookup-date" type="date" min="1800-01-01" max="2200-12-31" required>
-        </div>
-        <div class="field" style="flex:0 1 150px">
-          <label for="lookup-time">Time <span style="color:var(--faint)">(optional)</span></label>
-          <input id="lookup-time" type="time">
-        </div>
-        <button class="btn primary" type="submit">Read this moment</button>
-        <button class="btn" type="button" id="lookup-now">Back to now</button>
-      </div>
-      <div class="control-note" id="lookup-note"></div>
-      <div class="form-error" id="lookup-error" role="alert"></div>
-    </form>
-    <p class="sr-only" id="lookup-status" aria-live="polite"></p>
-    <div class="lookup-result" id="lookup-result"></div>
   </section>
 
   <section aria-labelledby="up-h">
@@ -1078,40 +1115,71 @@ var MODALITIES = ["cardinal","fixed","mutable","cardinal","fixed","mutable","car
 var DOMICILE = {Sun:[4],Moon:[3],Mercury:[2,5],Venus:[1,6],Mars:[0,7],Jupiter:[8,11],Saturn:[9,10],Uranus:[10],Neptune:[11],Pluto:[7]};
 var EXALT = {Sun:0,Moon:1,Mercury:5,Venus:11,Mars:9,Jupiter:3,Saturn:6};
 var MODERN = {Uranus:1,Neptune:1,Pluto:1};
+/* Scorpio, Aquarius and Pisces carry both rulers: the traditional ruler
+   names the structural function, the modern ruler the stream body that
+   now co-signifies the sign. Dignities stand known and unscored. */
+var TRADITIONAL = {Mars:[7],Jupiter:[11],Saturn:[10]};
 var DOMAINS = {
-  Sun:"will and visibility", Moon:"instinct, need and the body’s memory",
-  Mercury:"mind, speech and exchange", Venus:"attraction, value and accord",
-  Mars:"drive, desire and the cut", Jupiter:"expansion, judgement and patronage",
-  Saturn:"limit, structure and time", Uranus:"rupture and awakening",
-  Neptune:"dream and dissolution", Pluto:"depth, power and what does not reverse"
+  Sun:"identity and the witnessing self", Moon:"memory, reflection and the body-archive",
+  Mercury:"mind and message carried across thresholds", Venus:"valuation, desire and harmony",
+  Mars:"severance, propulsion and force applied", Jupiter:"field-widening under a law",
+  Saturn:"form, duration and the limit that shapes", Uranus:"rupture and awakening",
+  Neptune:"boundary-thinning and dissolution", Pluto:"depth, return and power below the stated terms"
 };
 var SIGN_TONE = [
-  "direct, initiating fire","slow, embodied earth","quick, dividing air","protective, remembering water",
-  "radiant, centred fire","precise, sorting earth","balancing, relational air","deep, withholding water",
-  "aiming, far-seeing fire","climbing, structural earth","systemic, detached air","boundless, merging water"
+  "cardinal fire, ignition and the first push","fixed earth, embodiment held in the body",
+  "mutable air, message in motion","cardinal water, memory and the protective shell",
+  "fixed fire, radiance and the witnessed heart","mutable earth, discernment and craft",
+  "cardinal air, balance and the weighed mirror","fixed water, depth and the hidden",
+  "mutable fire, aim toward a far horizon","cardinal earth, structure and the long climb",
+  "fixed air, propagation through the network","mutable water, dissolution and the open sea"
 ];
 /* Archetypal themes cross-referenced in the chord prose: planet, in sign,
-   through the harmonic dynamic, sounded as the glyph. Signs follow the
-   displayed zodiac, since s.at longitudes already carry it. */
+   through the harmonic dynamic, sounded as the glyph. Wording is the lore's
+   (bodies and points, signs): conventional keyword first, then the same
+   function in field vocabulary. Signs follow the displayed zodiac, since
+   s.at longitudes already carry it. Themes never move a number. */
 var PLANET_THEMES = {
-  Sun:"sovereignty, vitality, the witnessing self",
-  Moon:"memory, instinct, reflection",
-  Mercury:"mind, message, the threshold between worlds",
-  Venus:"desire, harmony, what is valued",
-  Mars:"drive, severance, force applied",
-  Jupiter:"expansion, law, abundance",
-  Saturn:"structure, time, the limit that shapes",
-  Uranus:"rupture, awakening, the sudden break in pattern",
-  Neptune:"dissolution, dream, the boundary thinning",
-  Pluto:"death and return, power under the surface",
-  Chiron:"the wounded healer, structure injured into knowledge",
-  Ceres:"nurture and sustenance, attachment, loss and return",
-  Pallas:"wisdom and strategy, pattern seen whole and woven into just form",
-  Juno:"commitment and partnership, the contract between fields",
-  Vesta:"devotion and focus, the sacred flame tended into wholeness",
-  NorthNode:"growth direction and appetite, the pull toward the unfamiliar",
-  SouthNode:"habit and the familiar, the default collapse already known",
-  Lilith:"shadow and exile, raw instinct, the cut-away function still carried"
+  Sun:"identity, vitality, ego; first filter, rhythm and stability, the witnessing self that radiates rather than performs",
+  Moon:"emotions, instinct, needs; register-setter, memory and reflection, the body-archive that sets the octave of every root",
+  Mercury:"mind, communication, learning; layer-translation, message carried across thresholds",
+  Venus:"love, beauty, values; valuation, desire and harmony, what the field is asked to render as worth having",
+  Mars:"drive, desire, aggression; severance and propulsion, force applied, the cut that makes a boundary",
+  Jupiter:"expansion, luck, philosophy; field-widening under a law, what is legitimised to grow",
+  Saturn:"restriction, discipline, responsibility; form and duration, structure and time, the limit that shapes",
+  Uranus:"innovation, rebellion, sudden change; stream discontinuity, rupture and awakening, the sudden break in pattern",
+  Neptune:"dreams, illusion, spirituality; boundary-thinning, dissolution, contact with what form cannot yet hold",
+  Pluto:"power, death and rebirth, the underworld; depth and return, power below the stated terms",
+  Chiron:"wounded healer; structure injured into knowledge, the wound that teaches because it was carried, not despite it",
+  Ceres:"nurture, food, mothering; sustenance, attachment, loss and return, feeding as ᛗ (manaz) vessel-work",
+  Pallas:"wisdom, strategy, craft; creative intelligence, pattern seen whole and woven into just form, ⋄ (klar) clarity applied",
+  Juno:"marriage, commitment, partnership; the contract between fields, equality tested inside the bond, ⌯ (karm) contract made explicit",
+  Vesta:"devotion, focus, the sacred flame ⟠ (thün); consecrated dedication that makes a work sacred by tending it, wholeness held in oneself",
+  NorthNode:"growth direction, appetite, the unfamiliar; the pull the stream draws the signature toward",
+  SouthNode:"habit, past pattern, the familiar; the already-known default collapse the signature falls back into",
+  Lilith:"shadow feminine, exile, raw instinct; the exiled function the signature was taught to cut away and still carries"
+};
+/* The distortion each function falls into when alignment does not hold it,
+   named in prose where a placement works against the grain of its sign. */
+var PLANET_SHADOW = {
+  Sun:"vitality spent on being seen, sovereignty performed instead of held",
+  Moon:"mood taken as instruction, memory looping uncollapsed",
+  Mercury:"message without structure, cleverness standing in for ⋄ (klar) clarity",
+  Venus:"desire outsourced to the stream’s price list",
+  Mars:"force protecting a distortion, severance avoided until it erupts",
+  Jupiter:"expansion without structure, law used as permission to overreach",
+  Saturn:"the limit met as hostility, the vessel mistaken for a cage",
+  Uranus:"rupture chased for its own sake, awakening worn as identity",
+  Neptune:"dissolution mistaken for depth, the dream left uncollapsed",
+  Pluto:"power hoarded underground, return refused",
+  Chiron:"the wound kept as credential, teaching from the injury without integrating it",
+  Ceres:"nurturance made conditional, holding on through feeding, grief refused its season",
+  Pallas:"strategy cut from compassion, the tactical mind refusing to embody",
+  Juno:"jealousy and rage where partnership is unequal and unnamed, contract kept as cage",
+  Vesta:"dedication become rigidity, the flame guarded from life instead of for it",
+  NorthNode:"appetite mistaken for instruction, growth chased as exemption",
+  SouthNode:"the default defended as identity, the known refused release",
+  Lilith:"exile romanticised, the cut-away part ruling from outside awareness"
 };
 var STAR_THEMES = {
   "Alcyone":"sorrow, mourning, seasonal turning — the mourning sisters, grief and return, the cluster that marks a turning of the year",
@@ -1122,7 +1190,7 @@ var STAR_THEMES = {
   "Spica":"gift, harvest, protection — the grain in the maiden’s hand, harvest that remains after justice has left the earth",
   "Arcturus":"prosperity through guarding, the pathfinder — bear-guardian, watchfulness over a transformed form, keeper at the edge of the turning",
   "Antares":"royal star, intensity, success shadowed by ruthlessness — the scorpion’s heart, rival of Mars, the sting held in reserve opposite the hunter",
-  "Galactic Centre":"orientation, the galactic core — rotation centre of the galaxy, geometry real, a hinge rather than a source of messages",
+  "Galactic Centre":"orientation, download, the galactic core — rotation centre of the galaxy, geometry real, a hinge rather than a source of messages",
   "Fomalhaut":"royal star, fame, idealism, vision — the fish’s mouth, watcher at the winter gate, vision carried through dissolution"
 };
 function starText(s){
@@ -1134,30 +1202,30 @@ function starText(s){
   }).join(" ");
 }
 var SIGN_THEMES = [
-  "ignition, initiative, the first push",
-  "embodiment, value, what endures",
-  "duality, message, the split mind",
-  "memory, home, the protective shell",
-  "radiance, self-expression, the witnessed heart",
-  "discernment, craft, refinement",
-  "balance, relation, the weighed mirror",
-  "depth, transformation, what is hidden",
-  "aim, expansion, the far horizon",
-  "structure, ambition, the long climb",
-  "pattern, future, the network mind",
-  "dissolution, compassion, the open sea"
+  "initiative, courage, pioneering; ignition, the first push, struck rather than persuaded",
+  "sensuality, persistence, resources; embodiment, value stored in the body and held",
+  "curiosity, communication, duality; message in motion, twin structures, the split mind carrying across",
+  "home, family, protection; memory and the protective shell, sheltered until self-holding",
+  "self-expression, pride, creativity; radiance, the witnessed heart, expression that asks to be heard",
+  "analysis, health, service; discernment and craft, refinement by hand, the flaw as work",
+  "partnership, harmony, justice; balance and relation, the weighed mirror, structure tested against another field",
+  "intensity, sexuality, transformation; depth and the hidden, underground, returning changed or not at all",
+  "philosophy, travel, truth-seeking; aim, expansion toward a far horizon beyond the local edge",
+  "ambition, authority, endurance; structure and the long climb, what lasts within the stream’s terms",
+  "innovation, community, humanitarian pattern; propagation through the network, not the household",
+  "compassion, dreams, surrender; dissolution and the open sea, the whole field thinning, permeable"
 ];
-var ELEMENT_WORK = {fire:"initiative and vision",earth:"embodiment and maintenance",air:"thought and relation",water:"feeling and memory"};
-var MODALITY_WORK = {cardinal:"beginning things",fixed:"holding and sustaining",mutable:"adapting and translating"};
+var ELEMENT_WORK = {fire:"ignition",earth:"holding and embodiment",air:"message and pattern carried",water:"memory and feeling held"};
+var MODALITY_WORK = {cardinal:"initiating",fixed:"sustaining",mutable:"distributing and adapting"};
 var RETRO_WORK = {
-  Mercury:"speech, plans and exchange go back over their own tracks",
-  Venus:"value and attachment are re-weighed rather than newly chosen",
-  Mars:"drive turns inward and re-aims before it strikes",
-  Jupiter:"expansion reviews its own judgement and promises",
-  Saturn:"structure and obligation are re-inspected from inside",
-  Uranus:"the rupture works internally before it shows",
-  Neptune:"the dream is re-entered rather than projected",
-  Pluto:"the deep change consolidates out of sight"
+  Mercury:"mind and message reverse their track, what was sent re-examined",
+  Venus:"valuation and desire are re-weighed rather than newly chosen",
+  Mars:"severance and propulsion turn back over ground already cut",
+  Jupiter:"field-widening reviews the law it grows under",
+  Saturn:"form and duration are re-inspected from inside",
+  Uranus:"the discontinuity works internally before it breaks pattern in the open",
+  Neptune:"boundary-thinning is re-entered rather than projected",
+  Pluto:"depth and return consolidate below the stated terms"
 };
 function joinList(a){
   if(a.length<=1) return a.join("");
@@ -1166,11 +1234,16 @@ function joinList(a){
 function the(b){
   return (b==="Sun"||b==="Moon"||MEAN_BODIES[b] ? "the " : "")+bodyName(b);
 }
+function rulerNote(b, domicileSign){
+  if(MODERN[b]) return " (modern ruler)";
+  if(TRADITIONAL[b] && TRADITIONAL[b].indexOf(domicileSign)>=0) return " (traditional ruler)";
+  return "";
+}
 function dignitiesOf(b, si){
-  var out = [], modern = MODERN[b] ? " (modern ruler)" : "";
-  if(DOMICILE[b].indexOf(si)>=0) out.push({kind:"domicile"+modern, good:true});
+  var out = [];
+  if(DOMICILE[b].indexOf(si)>=0) out.push({kind:"domicile"+rulerNote(b, si), good:true});
   if(EXALT[b]===si) out.push({kind:"exaltation", good:true});
-  if(DOMICILE[b].indexOf((si+6)%12)>=0) out.push({kind:"detriment"+modern, good:false});
+  if(DOMICILE[b].indexOf((si+6)%12)>=0) out.push({kind:"detriment"+rulerNote(b, (si+6)%12), good:false});
   if(EXALT[b]!==undefined && (EXALT[b]+6)%12===si) out.push({kind:"fall", good:false});
   return out;
 }
@@ -1187,27 +1260,27 @@ function balance(s, keys, of){
    {pa}/{pb} carry planet theme in sign theme; {g} is the sounded glyph. */
 var ASPECT_FRAMES = {
 1:[
- "<b>{A} conjunct {B}</b> {orb} is fusion at one point: {pa} and {pb} occupy the same degree, neither theme able to move without the other, and at register {reg} the chord sounds that single point as {g}.",
+ "<b>{A} conjunct {B}</b> {orb} is fusion at one point: {pa} and {pb} occupy the same degree, indistinguishable until separated by work, neither theme able to move without the other, and at register {reg} the chord sounds that single point as {g}.",
  "Fusion, not contact, is the dynamic where <b>{A} meets {B} in conjunction</b> {orb}: {pa} is folded into {pb}, so the working has one instrument with two archetypes inside it, sounded at register {reg} as {g}.",
  "One point, two archetypes: <b>{A} conjunct {B}</b> {orb} merges {pa} with {pb} in fusion, and the merged point sounds at register {reg} as {g}."
 ],
 2:[
- "<b>{A} opposite {B}</b> {orb} sets up polarity across the {sa}–{sb} axis: {pa} faces {pb}, each defining what the other will not carry, and the axis sounds at register {reg} as {g}.",
+ "<b>{A} opposite {B}</b> {orb} sets up polarity across the {sa}–{sb} axis: {pa} faces {pb}, awareness through the other, each defining what the other will not carry, and the axis sounds at register {reg} as {g}.",
  "Across the axis, <b>{A} and {B} stand in opposition</b> {orb} — {pa} mirrored by {pb}. The polarity is the point: neither pole resolves alone, and register {reg} voices the stand-off as {g}.",
  "Polarity holds <b>{A} opposite {B}</b> {orb} in mutual definition — {pa} answered, point for point, by {pb} — and register {reg} gives the axis its glyph, {g}."
 ],
 3:[
- "<b>{A} trine {B}</b> {orb} is flow without friction: {pa} reinforces {pb} without being asked, support real enough to waste, sounded at register {reg} as {g}.",
- "Flow carries <b>{A} trine {B}</b> {orb}: {pa} and {pb} answer each other easily, the kind of ease that needs deliberate use, and the chord names it {g} at register {reg}.",
+ "<b>{A} trine {B}</b> {orb} is flow without friction: {pa} reinforces {pb} without being asked — frictionless reinforcement, for coherence or for distortion — sounded at register {reg} as {g}.",
+ "Flow carries <b>{A} trine {B}</b> {orb}: {pa} and {pb} answer each other easily — ease that reinforces distortion as readily as coherence, and needs deliberate use — and the chord names it {g} at register {reg}.",
  "Ease is structural in <b>{A} trine {B}</b> {orb}: {pa} moves with {pb} in unforced flow, and the chord sounds that ease at register {reg} as {g}."
 ],
 4:[
  "<b>{A} square {B}</b> {orb} is tension that forces form: {pa} grinds against {pb}, neither theme yielding its ground, and at register {reg} that grinding sounds as {g} — {label} as the name of the work, not its obstacle.",
  "Tension structures <b>{A} square {B}</b> {orb}: {pa} at cross-purposes with {pb}, friction doing the shaping that flow would not, voiced at register {reg} as {g}.",
- "The grind is the gift in <b>{A} square {B}</b> {orb}: {pa} pressed against {pb} until tension takes form, sounded at register {reg} as {g}."
+ "Friction does the forming in <b>{A} square {B}</b> {orb}: {pa} pressed against {pb}, tension grinding structure into form as readily as it grinds it down, sounded at register {reg} as {g}."
 ],
 5:[
- "<b>{A} {asp} {B}</b> {orb} locks pattern into creative geometry: {pa} and {pb} meet at the fifth harmonic, a made thing rather than a found ease, sounded at register {reg} as {g} — {label} as the pattern’s name.",
+ "<b>{A} {asp} {B}</b> {orb} locks pattern into creative geometry: {pa} and {pb} meet at the fifth harmonic, functions locked into a made shape rather than a found ease, sounded at register {reg} as {g} — {label} as the pattern’s name.",
  "Pattern is the dynamic of <b>{A} {asp} {B}</b> {orb} — {pa} set in deliberate proportion to {pb}, talent arranging itself into form, and register {reg} sounds the arrangement as {g}.",
  "Creative geometry binds <b>{A} {asp} {B}</b> {orb}, {pa} proportioned to {pb} in pattern rather than chance, voiced at register {reg} as {g}."
 ],
@@ -1218,16 +1291,16 @@ var ASPECT_FRAMES = {
 ],
 7:[
  "<b>{A} {asp} {B}</b> {orb} is a fate-thread neither side controls: {pa} joined to {pb} by inspiration rather than mechanism, sounded at register {reg} as {g}.",
- "The fate-thread runs through <b>{A} {asp} {B}</b> {orb}: {pa} and {pb} resonate at the seventh harmonic, meaning arriving sideways, and register {reg} voices it as {g}.",
+ "The fate-thread runs through <b>{A} {asp} {B}</b> {orb}: {pa} and {pb} resonate at the seventh harmonic, the uncanny arriving sideways, meaning neither function controls, and register {reg} voices it as {g}.",
  "Inspiration threads <b>{A} {asp} {B}</b> {orb} together — {pa} bound to {pb} by a fate-thread neither authored — and register {reg} sounds it as {g}."
 ],
 8:[
- "<b>{A} {asp} {B}</b> {orb} is adjustment through small friction: {pa} rubs against {pb} just enough to force recalibration, sounded at register {reg} as {g} — {label} reached by recalibration, not by release.",
+ "<b>{A} {asp} {B}</b> {orb} is friction, adjustment, compulsion: {pa} rubs against {pb} just enough to force recalibration, sounded at register {reg} as {g} — {label} reached by recalibration, not by release.",
  "Adjustment is forced by <b>{A} {asp} {B}</b> {orb} — {pa} catching on {pb} at the eighth harmonic, a small angle with exacting consequences, voiced at register {reg} as {g}.",
  "Recalibration is demanded by <b>{A} {asp} {B}</b> {orb}: {pa} snagging on {pb} in adjustment friction, voiced at register {reg} as {g}."
 ],
 9:[
- "<b>{A} {asp} {B}</b> {orb} is gestation, a cycle completing toward emergence: {pa} ripening alongside {pb}, sounded at register {reg} as {g}.",
+ "<b>{A} {asp} {B}</b> {orb} is gestation — joy, completion, a cycle completing toward emergence: {pa} ripening alongside {pb}, sounded at register {reg} as {g}.",
  "Gestation underlies <b>{A} {asp} {B}</b> {orb}: {pa} and {pb} held in the ninth harmonic, completion forming before it shows, and register {reg} sounds it as {g}.",
  "Emergence is gestating in <b>{A} {asp} {B}</b> {orb}, {pa} completing a cycle with {pb}, sounded at register {reg} as {g}."
 ]
@@ -1304,22 +1377,21 @@ function interpretationHTML(t, s, focus, layers, event, long){
   /* balance */
   var bal = "Across the ten bodies, <b>"+joinList(el.dominant)+"</b>"+(el.dominant.length>1?" carry":" carries")+" the weight ("
     + ["fire","earth","air","water"].map(function(k){ return el.counts[k]+" "+k; }).join(", ")
-    + "), so the moment works first through "+joinList(el.dominant.map(function(k){ return ELEMENT_WORK[k]; }))+".";
-  if(el.missing.length) bal += " "+cap(joinList(el.missing))+" is absent entirely — "+joinList(el.missing.map(function(k){ return ELEMENT_WORK[k]; }))
-    + " has to be brought deliberately, because the sky is not supplying it.";
+    + "), so collapse comes readily through "+joinList(el.dominant.map(function(k){ return ELEMENT_WORK[k]; }))+".";
+  if(el.missing.length) bal += " "+cap(joinList(el.missing))+(el.missing.length>1?" are":" is")+" absent entirely — that medium has to be built without native support, because the sky is not supplying it.";
   if(long) bal += " By modality, "+joinList(mo.dominant)+(mo.dominant.length>1?" lead (":" leads (")
     + ["cardinal","fixed","mutable"].map(function(k){ return mo.counts[k]+" "+k; }).join(", ")
     + "): a sky bent toward "+joinList(mo.dominant.map(function(k){ return MODALITY_WORK[k]; }))+".";
 
   /* dignities */
   var dig = "";
-  if(dignified.length) dig += "Strong by dignity: "+joinList(dignified.map(function(d){
+  if(dignified.length) dig += "Dignified by sign: "+joinList(dignified.map(function(d){
       return "<b>"+the(d.body)+"</b> in "+d.kind+" at "+d.place; }))
-    + " — " + (dignified.length>1 ? "bodies on their own ground, able to act cleanly." : "a body on its own ground, able to act cleanly.");
-  if(debilitated.length) dig += (dig?" ":"")+"Strained: "+joinList(debilitated.map(function(d){
+    + " — " + (dignified.length>1 ? "bodies on their own ground, each function working with the grain of its tonal field." : "a body on its own ground, its function working with the grain of its tonal field.");
+  if(debilitated.length) dig += (dig?" ":"")+"Against the grain: "+joinList(debilitated.map(function(d){
       return "<b>"+the(d.body)+"</b> in "+d.kind+" at "+d.place; }))
-    + " — " + (debilitated.length>1 ? "working away from home, so their matters cost more and translate badly." : "working away from home, so its matters cost more and translate badly.");
-  if(!dig) dig = "No planet is dignified or debilitated by sign — nothing is on its own ground and nothing is exiled; strength here comes from aspect, not placement.";
+    + " — " + (debilitated.length>1 ? "each function working against the grain of its sign, where the distortion is named rather than scored." : "its function working against the grain of its sign, where the distortion is named rather than scored.");
+  if(!dig) dig = "No planet is dignified or debilitated by sign — nothing is on its own ground and nothing works against the grain; the chord, not placement, carries the emphasis.";
 
   /* the alignment chord, Moon, retrogrades — tightest three aspects,
      major or minor, cross-referenced planet-in-sign against glyph */
@@ -1363,7 +1435,8 @@ function interpretationHTML(t, s, focus, layers, event, long){
   ];
   cross += carriers[variant];
   if(long && debilitated.length) cross += " The strain to plan around is named too: "+the(debilitated[0].body)
-    +" in "+debilitated[0].kind+" at "+debilitated[0].place+" — that is where this date’s work will resist translation.";
+    +" in "+debilitated[0].kind+" at "+debilitated[0].place+" — that is where this date’s work meets its distortion: "
+    +PLANET_SHADOW[debilitated[0].body]+".";
   var harm = harmonicGlyph(t, s.phase), moonSi = signOf(s.at.Moon.lon);
   cross += " And the Moon — "+PLANET_THEMES.Moon+" — in "+SIGNS[moonSi]+" ("+SIGN_THEMES[moonSi]
     +") sets the register at which the date root sounds: lunar register "+harm.register
@@ -1590,14 +1663,15 @@ function computeEvents(start, end){
 /* ---------- state ---------- */
 var EVENTS = [], FILTER = "all", MONTH_KEY = null, LOOKUP = null, EVENTS_READY = false, EVENTS_START = 0, EVENTS_END = 0, NEXT_KEY = null;
 /* A cold lookup integrates behind a 30 ms timeout; anything newer — another
-   lookup, a zone or zodiac change, Back to now — increments LOOKUP_SEQ so
+   lookup, a zone or zodiac change, Back to today — increments LOOKUP_SEQ so
    the pending timeout aborts instead of overwriting the newer state. */
 var LOOKUP_SEQ = 0, PENDING_LOOKUP = null;
+var VIEW_MODE = "today"; /* the top toggle: "today" (live sky) or "specific" (date search) */
 function cancelPendingLookup(){
   if(!PENDING_LOOKUP) return;
   LOOKUP_SEQ++; PENDING_LOOKUP = null;
   if(LOOKUP) renderLookup();
-  else { $("lookup-result").innerHTML = ""; $("lookup-status").textContent = ""; }
+  else { $("lookup-result").innerHTML = ""; $("lookup-status").textContent = ""; updateShowing(); }
 }
 
 function eventCard(e, now, isNext){
@@ -1695,8 +1769,44 @@ function relativeDays(t, from){
   if(d===0) return "same day";
   return Math.abs(d)+(Math.abs(d)===1?" day ":" days ")+(d>0?"after":"before");
 }
+/* The top toggle. Today is the live sky; Specific date reveals the date,
+   time and time-zone inputs, and a chosen moment's reading replaces the
+   sky-now section below until Back to today. Opening a moment from the
+   events list switches to Specific date, so its reading is what shows. */
+function updateShowing(){
+  var sky = $("sky-section"), back = $("lookup-now"), showing = $("showing");
+  if(!sky || !back || !showing) return;
+  sky.hidden = !!LOOKUP;
+  back.hidden = !(LOOKUP || PENDING_LOOKUP);
+  if(LOOKUP){
+    showing.innerHTML = "<b>Showing "+esc(F.when.format(new Date(LOOKUP.t)))+"</b> · "+esc(TZ)
+      + (LOOKUP.event ? " — "+esc(LOOKUP.event.title) : "");
+  } else if(PENDING_LOOKUP){
+    showing.innerHTML = "<b>Computing "+esc(F.date.format(new Date(PENDING_LOOKUP.t)))+"</b>…";
+  } else if(VIEW_MODE === "specific"){
+    showing.innerHTML = "<b>Showing today</b> — choose a date above and press Look at this date.";
+  } else {
+    showing.innerHTML = "<b>Showing today</b> — the live sky below.";
+  }
+}
+function setViewMode(mode){
+  VIEW_MODE = mode;
+  $("mode-today").setAttribute("aria-pressed", mode==="today" ? "true" : "false");
+  $("mode-specific").setAttribute("aria-pressed", mode==="specific" ? "true" : "false");
+  $("specific-panel").hidden = mode !== "specific";
+  updateShowing();
+}
+function goToday(){
+  var wasBack = document.activeElement === $("lookup-now");
+  LOOKUP_SEQ++; PENDING_LOOKUP = null; /* a pending cold lookup must not land after this */
+  LOOKUP = null; $("lookup-error").textContent = "";
+  setLookupInputs(Date.now(), false);
+  setViewMode("today");
+  renderLookup();
+  if(wasBack) $("mode-today").focus(); /* the Back button just hid; keep focus somewhere named */
+}
 function renderLookup(){
-  if(!LOOKUP){ $("lookup-result").innerHTML = ""; $("lookup-status").textContent = ""; return; }
+  if(!LOOKUP){ $("lookup-result").innerHTML = ""; $("lookup-status").textContent = ""; updateShowing(); return; }
   var t = LOOKUP.t, e = LOOKUP.event, s = snapshot(t), standing = standingOf(e);
   $("lookup-status").textContent = "Reading shown for "+(e ? e.title+", " : "")
     + F.when.format(new Date(t))+" in "+TZ+".";
@@ -1730,9 +1840,11 @@ function renderLookup(){
     + '</div>';
 
   $("lookup-result").innerHTML = head + sky + reading + near;
+  updateShowing();
 }
 function openMoment(t, event, scroll, opts){
   opts = opts || {};
+  setViewMode("specific"); /* a chosen moment shows under Specific date, wherever it was opened from */
   /* Nearby-events Open hops are not bounded by the date form: past the
      design range the integration throws, so refuse here, plainly, before
      any computing card can hang. The margin covers zone offsets at the
@@ -1740,6 +1852,7 @@ function openMoment(t, event, scroll, opts){
   if(t < Date.UTC(1799,11,31) || t > Date.UTC(2201,0,2)){
     cancelPendingLookup();
     $("lookup-error").textContent = "That moment is outside 1800–2200.";
+    updateShowing();
     $("lookup-section").scrollIntoView({block:"start"});
     return;
   }
@@ -1758,6 +1871,7 @@ function openMoment(t, event, scroll, opts){
     $("lookup-error").textContent = "";
     $("lookup-status").textContent = "Computing the added bodies for "+F.date.format(new Date(t))+"…";
     $("lookup-result").innerHTML = '<div class="card computing">Computing Chiron, the asteroids, the mean nodes and mean Lilith for this moment — integrating from JPL state vectors…</div>';
+    updateShowing();
     if(scroll) $("lookup-section").scrollIntoView({block:"start"});
     setTimeout(function(){
       if(seq !== LOOKUP_SEQ) return; /* a newer action owns the lookup now */
@@ -1785,12 +1899,14 @@ function openMoment(t, event, scroll, opts){
     LOOKUP = null;
     $("lookup-error").textContent = "That moment could not be computed ("+(err.message||err)+").";
     $("lookup-status").textContent = "That moment could not be computed.";
-    $("lookup-result").innerHTML = '<div class="card empty">That moment could not be computed in this browser ('+esc(err.message||err)+'). The sky above still stands.</div>';
+    $("lookup-result").innerHTML = '<div class="card empty">That moment could not be computed in this browser ('+esc(err.message||err)+'). Today’s sky still stands below.</div>';
+    updateShowing();
     return;
   }
   if(scroll){
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     $("lookup-section").scrollIntoView({behavior: reduce ? "auto" : "smooth", block:"start"});
+    try{ $("showing").focus({preventScroll:true}); }catch(e){ $("showing").focus(); }
   }
 }
 
@@ -1867,11 +1983,12 @@ $("lookup-form").addEventListener("submit", function(ev){
   }
   catch(err){ $("lookup-error").textContent = "That moment could not be computed ("+(err.message||err)+")."; }
 });
-$("lookup-now").addEventListener("click", function(){
-  LOOKUP_SEQ++; PENDING_LOOKUP = null; /* a pending cold lookup must not land after this */
-  LOOKUP = null; $("lookup-error").textContent = "";
-  setLookupInputs(Date.now(), false); renderLookup();
+$("mode-today").addEventListener("click", function(){
+  if(LOOKUP || PENDING_LOOKUP) goToday();
+  else setViewMode("today");
 });
+$("mode-specific").addEventListener("click", function(){ setViewMode("specific"); });
+$("lookup-now").addEventListener("click", goToday);
 $("lookup-result").addEventListener("click", function(ev){
   var btn = ev.target.closest("[data-open-near]"); if(!btn || !LOOKUP) return;
   var n = LOOKUP.nearby[+btn.getAttribute("data-open-near")];
