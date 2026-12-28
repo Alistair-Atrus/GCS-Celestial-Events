@@ -72,6 +72,11 @@
   .wheel-planet.stationary{fill:var(--gold)}
   .wheel-planet.sun{fill:var(--gold)}
   .wheel-planet.moon{fill:var(--blue)}
+  .wheel-planet.added{font-size:14px;fill:#c9bfa5}
+  .wheel-planet.added.rx{fill:var(--red)}
+  .body-group{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);padding:13px 0 2px}
+  .mean-badge{display:inline-block;padding:1px 7px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:11.5px;font-weight:600;letter-spacing:.04em;vertical-align:2px}
+  .computing-row{color:var(--muted);font-size:13.5px;padding:12px 0 10px}
 
   /* sky table */
   .sky{margin-top:14px;padding:6px 18px}
@@ -312,7 +317,7 @@
   <section aria-labelledby="how-h">
     <div class="sec-head"><h2 id="how-h">How this is computed</h2></div>
     <div class="card how">
-      <p>Every position and moment here is calculated in-page with Astronomy Engine — nothing is fetched from a listings site. Times render in the time zone you choose, and a reading decomposes the date where you stand. The zodiac can be tropical or sidereal (Lahiri ayanamsa, stated wherever it applies); the moments themselves do not move.</p>
+      <p>Every position and moment here is calculated in-page with Astronomy Engine — nothing is fetched from a listings site. Chiron and the asteroids Ceres, Pallas, Juno and Vesta are integrated in-page from JPL state vectors, arcminute-class across 1800–2200, and the mean lunar nodes and mean Lilith complete the eighteen bodies and points in the positions, wheel and chord; fixed stars colour the interpretation by conjunction within 1°, sounding no glyph. Times render in the time zone you choose, and a reading decomposes the date where you stand. The zodiac can be tropical or sidereal (Lahiri ayanamsa, stated wherever it applies); the moments themselves do not move.</p>
       <p>The interpretation is an engine in the page, not a language model: classical doctrine — dignities, element and modality balance, Moon phase, retrogrades — encoded as rules over the computed sky, cross-referenced with the date's glyphs. The date gives the root, the final digit of its reduction path; the Moon sets the register, 1 to 15 through each half-lunation; the harmonic glyph is root + 9 × (register − 1), so the whole glyph map is reachable. Tight alignments sound in the same register as a chord — each aspect's harmonic is its root — and the tightest are read through the planets' and signs' themes. Root 9, or a ninth-harmonic aspect, at the top register lands on 135, beyond the map as it stands, and is shown as such.</p>
       <p>Full derivation, orbs, and accuracy notes: the <a href="https://github.com/Alistair-Atrus/GCS-Celestial-Events#readme" target="_blank" rel="noopener">project README</a>.</p>
     </div>
@@ -400,9 +405,20 @@ var MASTERS = {11:1,22:1,33:1};
 var SIGNS = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
 var SIGN_GLYPHS = ["♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓"].map(function(g){return g+"\uFE0E";});
 var ELEMENTS = ["fire","earth","air","water","fire","earth","air","water","fire","earth","air","water"];
-var SYMBOLS = {Sun:"☉",Moon:"☽",Mercury:"☿",Venus:"♀",Mars:"♂",Jupiter:"♃",Saturn:"♄",Uranus:"♅",Neptune:"♆",Pluto:"♇"};
+var SYMBOLS = {Sun:"☉",Moon:"☽",Mercury:"☿",Venus:"♀",Mars:"♂",Jupiter:"♃",Saturn:"♄",Uranus:"♅",Neptune:"♆",Pluto:"♇",
+  Chiron:"⚷",Ceres:"⚳",Pallas:"⚴",Juno:"⚵",Vesta:"⚶",NorthNode:"☊",SouthNode:"☋",Lilith:"⚸"};
 var PLANETS = ["Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto"];
-var ALL_BODIES = ["Sun","Moon"].concat(PLANETS);
+/* Sun-Pluto carry events, element/modality balance, dignities and the
+   retrograde review. The added bodies and points join positions, wheel
+   and chord on the same terms. */
+var CORE_BODIES = ["Sun","Moon"].concat(PLANETS);
+var ADDED_BODIES = ["Chiron","Ceres","Pallas","Juno","Vesta","NorthNode","SouthNode","Lilith"];
+var ALL_BODIES = CORE_BODIES.concat(ADDED_BODIES);
+var MEAN_BODIES = {NorthNode:1, SouthNode:1, Lilith:1};
+var DISPLAY = {NorthNode:"North Node", SouthNode:"South Node", Lilith:"Mean Lilith"};
+function bodyName(b){ return DISPLAY[b] || b; }
+var ADDED_READY = false; /* flips once the lazy integration has run */
+var ADDED_FAILED = null; /* integration error message, shown instead of an eternal computing state */
 /* An aspect is a harmonic of the circle: the harmonic h is the root its
    glyph sounds at the Moon's register, h + 9*(register-1). Major aspects
    read within a 3° orb; the minor harmonics within 1°, multiples included
@@ -425,6 +441,273 @@ var ASPECTS = [
   {angle:80,      name:"binovile",       sym:"",  h:9, maxOrb:1, minor:true, angleLabel:"80°"},
   {angle:160,     name:"quadrinovile",   sym:"",  h:9, maxOrb:1, minor:true, angleLabel:"160°"}
 ];
+
+/* ---------- added bodies ephemeris ----------
+   Chiron, Ceres, Pallas, Juno, Vesta by RK4 integration (4-day step) from
+   JPL Horizons heliocentric state vectors at J2000, perturbed by Sun +
+   planets + Moon from Astronomy Engine; lazy checkpoints cached for the
+   session, cubic-Hermite lookup, one light-time iteration, true ecliptic
+   of date — validated arcminute-class (median 0.27', max 1.45') against
+   Horizons across 1800-2200. Mean North/South Node and Mean Lilith by
+   Meeus mean elements; fixed stars as J2000 directions rotated to date. */
+var AB = (function(){
+
+var SEEDS = {
+  // JPL Horizons state vectors, JD 2451545.0 TT (2000-01-01 12:00 TT),
+  // heliocentric, mean ecliptic/equinox J2000, AU and AU/day.
+  // COMMAND '1;' Ceres, '2;' Pallas, '3;' Juno, '4;' Vesta, '2060;' Chiron.
+  Ceres:  { r: [-2.379327705912632, 0.7954860389020451, 0.4630055715899349],
+            v: [-0.003584228273217892, -0.01058594861534903, 0.0003338536192649975] },
+  Pallas: { r: [-0.8411384433289674, 1.653739426958673, -1.073889494804176],
+            v: [-0.01173753499561336, -0.004121974546883236, 0.003817460329229373] },
+  Juno:   { r: [0.3841773243352693, -3.022428257714908, 0.6706612056336295],
+            v: [0.008411460625026318, 0.002676537867068066, -0.0009378734798865794] },
+  Vesta:  { r: [-1.353580437615250, -1.673136657855923, 0.2149018113729317],
+            v: [0.009624804330081079, -0.007402735946484808, -0.0009457048767860623] },
+  Chiron: { r: [-3.529597323725788, -9.127360725507863, 0.7572364835920906],
+            v: [0.004971227226757414, -0.003655657077735698, 0.0006848535581490148] }
+};
+var SMALL = ['Ceres', 'Pallas', 'Juno', 'Vesta', 'Chiron'];
+
+// GM in km^3/s^2 (JPL planetary ephemeris values, DE440-era).
+var GM_KM = { Sun: 1.32712440018e11, Mercury: 22031.86855, Venus: 324858.592,
+  Earth: 398600.435436, Moon: 4902.800066, Mars: 42828.375214,
+  Jupiter: 126686531.9, Saturn: 37931187.9, Uranus: 5793939.3,
+  Neptune: 6836529.1, Pluto: 869.3 };
+var AU_KM = 149597870.7;
+var GM_CONV = 86400 * 86400 / (AU_KM * AU_KM * AU_KM); // -> AU^3/day^2
+var C_AU_DAY = 173.1446326846693; // speed of light, AU/day
+var EPOCH_MS = Date.UTC(2000, 0, 1, 12, 0, 0); // JD 2451545.0 (TT~UT here)
+var STEP = 4;        // RK4 step, days
+var GRID_STEP = 8;   // perturber grid spacing, days
+var MAX_T = 73420;   // days from epoch; covers 1800-01-01..2200-12-31 (+rate margin)
+
+// Fixed stars: J2000 mean ecliptic longitude/latitude, degrees.
+// Longitudes: standard catalogue values (see research.md sources);
+// Galactic Centre = Sgr A* direction.
+var FIXED_STARS = [
+  { name: 'Alcyone',         lon: 59.9917,  lat: 4.051 },   // 29°59'30" Tau
+  { name: 'Algol',           lon: 56.1667,  lat: 22.429 },  // 26°10' Tau
+  { name: 'Aldebaran',       lon: 69.7833,  lat: -5.467 },  // 9°47' Gem
+  { name: 'Sirius',          lon: 104.0833, lat: -39.605 }, // 14°05' Can
+  { name: 'Regulus',         lon: 149.8333, lat: 0.465 },   // 29°50' Leo
+  { name: 'Spica',           lon: 203.8333, lat: -2.054 },  // 23°50' Lib
+  { name: 'Arcturus',        lon: 204.2333, lat: 30.737 },  // 24°14' Lib
+  { name: 'Antares',         lon: 249.7667, lat: -4.570 },  // 9°46' Sag
+  { name: 'Galactic Centre', lon: 266.8583, lat: -5.608 },  // 26°51'30" Sag
+  { name: 'Fomalhaut',       lon: 333.8667, lat: -21.138 }  // 3°52' Pis
+];
+
+function norm360(x) { x %= 360; return x < 0 ? x + 360 : x; }
+
+function createAddedBodies(A) {
+  if (!A || !A.HelioVector) throw new Error('Astronomy Engine instance required');
+  var rotEQJ_ECL = A.Rotation_EQJ_ECL();
+  var rotECL_EQJ = A.Rotation_ECL_EQJ();
+  function rot(m, v) { // AE matrices are stored transposed
+    return [m.rot[0][0]*v[0] + m.rot[1][0]*v[1] + m.rot[2][0]*v[2],
+            m.rot[0][1]*v[0] + m.rot[1][1]*v[1] + m.rot[2][1]*v[2],
+            m.rot[0][2]*v[0] + m.rot[1][2]*v[1] + m.rot[2][2]*v[2]];
+  }
+
+  var PERT = ['Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune','Pluto','Moon'];
+  var pertGM = PERT.map(function (p) { return GM_KM[p] * GM_CONV; });
+  var GM_SUN = GM_KM.Sun * GM_CONV;
+
+  // Perturber grid cache: flat arrays keyed by grid index (t = idx*GRID_STEP)
+  var grid = {}; // idx -> Float64Array(PERT.length*3)
+  function gridPoint(idx) {
+    var g = grid[idx];
+    if (g) return g;
+    var date = new Date(EPOCH_MS + idx * GRID_STEP * 864e5);
+    g = new Float64Array(PERT.length * 3);
+    var earth = null;
+    for (var i = 0; i < PERT.length; i++) {
+      var v;
+      if (PERT[i] === 'Moon') {
+        var m = A.GeoVector(A.Body.Moon, date, true);
+        v = [earth.x + m.x, earth.y + m.y, earth.z + m.z];
+      } else {
+        var hv = A.HelioVector(A.Body[PERT[i]], date);
+        if (PERT[i] === 'Earth') earth = hv;
+        v = [hv.x, hv.y, hv.z];
+      }
+      var e = rot(rotEQJ_ECL, v);
+      g[i*3] = e[0]; g[i*3+1] = e[1]; g[i*3+2] = e[2];
+    }
+    grid[idx] = g;
+    return g;
+  }
+  // Cubic-Lagrange perturber positions at t (days from epoch) into out[]
+  var pertOut = new Float64Array(PERT.length * 3);
+  function perturbersAt(t) {
+    var i = Math.floor(t / GRID_STEP) - 1;
+    var ts = [i*GRID_STEP, (i+1)*GRID_STEP, (i+2)*GRID_STEP, (i+3)*GRID_STEP];
+    var w = [0,0,0,0];
+    for (var k = 0; k < 4; k++) {
+      var p = 1;
+      for (var j = 0; j < 4; j++) if (j !== k) p *= (t - ts[j]) / (ts[k] - ts[j]);
+      w[k] = p;
+    }
+    var g0 = gridPoint(i), g1 = gridPoint(i+1), g2 = gridPoint(i+2), g3 = gridPoint(i+3);
+    for (var c = 0; c < pertOut.length; c++)
+      pertOut[c] = w[0]*g0[c] + w[1]*g1[c] + w[2]*g2[c] + w[3]*g3[c];
+    return pertOut;
+  }
+
+  // Trajectory checkpoints per body: sorted arrays of [t, rx,ry,rz, vx,vy,vz]
+  var traj = {}; SMALL.forEach(function (b) {
+    traj[b] = [[0].concat(SEEDS[b].r, SEEDS[b].v)];
+  });
+  var builtTo = { pos: 0, neg: 0 }; // days from epoch, inclusive
+
+  function accel(r, perts, out) {
+    var d2 = r[0]*r[0] + r[1]*r[1] + r[2]*r[2];
+    var s = -GM_SUN / (d2 * Math.sqrt(d2));
+    out[0] = r[0]*s; out[1] = r[1]*s; out[2] = r[2]*s;
+    for (var i = 0; i < PERT.length; i++) {
+      var px = perts[i*3], py = perts[i*3+1], pz = perts[i*3+2];
+      var dx = px - r[0], dy = py - r[1], dz = pz - r[2];
+      var d1 = Math.pow(dx*dx + dy*dy + dz*dz, 1.5);
+      var d3 = Math.pow(px*px + py*py + pz*pz, 1.5);
+      var gm = pertGM[i];
+      out[0] += gm * (dx/d1 - px/d3);
+      out[1] += gm * (dy/d1 - py/d3);
+      out[2] += gm * (dz/d1 - pz/d3);
+    }
+    return out;
+  }
+
+  function extend(dir, target) { // dir +1/-1, target days from epoch (signed)
+    var have = dir > 0 ? builtTo.pos : builtTo.neg;
+    if (dir > 0 ? have >= target : have <= target) return;
+    // resume state from last checkpoint in that direction
+    var state = {};
+    SMALL.forEach(function (b) {
+      var arr = traj[b];
+      var cp = dir > 0 ? arr[arr.length - 1] : arr[0];
+      state[b] = { r: cp.slice(1, 4), v: cp.slice(4, 7) };
+    });
+    var t = have, h = dir * STEP;
+    var pending = {}; SMALL.forEach(function (b) { pending[b] = []; });
+    var a1=[0,0,0],a2=[0,0,0],a3=[0,0,0],a4=[0,0,0];
+    while (dir > 0 ? t < target : t > target) {
+      var p0 = perturbersAt(t).slice();
+      var pm = perturbersAt(t + h/2).slice();
+      var p1 = perturbersAt(t + h).slice();
+      for (var bi = 0; bi < SMALL.length; bi++) {
+        var b = SMALL[bi], st = state[b], r = st.r, v = st.v, i;
+        accel(r, p0, a1);
+        var r2 = r.map(function(x,i){return x + v[i]*h/2;});
+        var v2 = v.map(function(x,i){return x + a1[i]*h/2;});
+        accel(r2, pm, a2);
+        var r3 = r.map(function(x,i){return x + v2[i]*h/2;});
+        var v3 = v.map(function(x,i){return x + a2[i]*h/2;});
+        accel(r3, pm, a3);
+        var r4 = r.map(function(x,i){return x + v3[i]*h;});
+        var v4 = v.map(function(x,i){return x + a3[i]*h;});
+        accel(r4, p1, a4);
+        st.r = r.map(function(x,i){return x + h/6*(v[i] + 2*v2[i] + 2*v3[i] + v4[i]);});
+        st.v = v.map(function(x,i){return x + h/6*(a1[i] + 2*a2[i] + 2*a3[i] + a4[i]);});
+        var cp = [t + h].concat(st.r, st.v);
+        if (dir > 0) traj[b].push(cp); else pending[b].push(cp);
+      }
+      t += h;
+    }
+    if (dir < 0) SMALL.forEach(function (b) {
+      traj[b] = pending[b].reverse().concat(traj[b]);
+    });
+    if (dir > 0) builtTo.pos = t; else builtTo.neg = t;
+  }
+
+  function stateAt(body, t) { // cubic Hermite on checkpoints
+    if (t > MAX_T || t < -MAX_T) throw new RangeError('outside 1800-2200 design range');
+    extend(t >= 0 ? 1 : -1, t);
+    var arr = traj[body], lo = 0, hi = arr.length - 1;
+    while (hi - lo > 1) { var m = (lo + hi) >> 1; if (arr[m][0] <= t) lo = m; else hi = m; }
+    var c0 = arr[lo], c1 = arr[hi], h = c1[0] - c0[0], u = (t - c0[0]) / h;
+    var h00 = 2*u*u*u - 3*u*u + 1, h10 = u*u*u - 2*u*u + u;
+    var h01 = -2*u*u*u + 3*u*u,     h11 = u*u*u - u*u;
+    var r = [0,1,2].map(function (c) {
+      return h00*c0[1+c] + h10*h*c0[4+c] + h01*c1[1+c] + h11*h*c1[4+c];
+    });
+    return r;
+  }
+
+  function smallBodyLonLat(body, date) {
+    var t = (date.getTime() - EPOCH_MS) / 864e5;
+    var ev = A.HelioVector(A.Body.Earth, date);
+    var earth = rot(rotEQJ_ECL, [ev.x, ev.y, ev.z]);
+    var r = stateAt(body, t);
+    var dist = Math.hypot(r[0]-earth[0], r[1]-earth[1], r[2]-earth[2]);
+    r = stateAt(body, t - dist / C_AU_DAY); // light-time
+    var g = [r[0]-earth[0], r[1]-earth[1], r[2]-earth[2]];
+    var eqj = rot(rotECL_EQJ, g);
+    var ec = A.Ecliptic(new A.Vector(eqj[0], eqj[1], eqj[2], A.MakeTime(date)));
+    return { lon: norm360(ec.elon), lat: ec.elat, distAU: dist };
+  }
+
+  // Mean lunar elements, Meeus Astronomical Algorithms ch. 47.
+  // T = Julian centuries TT from J2000.0. Longitudes referred to mean
+  // equinox of date; nutation (<17") not added — inside arcminute class.
+  function meanPoints(date) {
+    var jd = date.getTime() / 864e5 + 2440587.5;
+    var T = (jd - 2451545.0) / 36525;
+    var node = 125.0445479 - 1934.1362891*T + 0.0020754*T*T
+             + T*T*T/467441 - T*T*T*T/60616000;              // Meeus eq. 47.7
+    var perigee = 83.3532465 + 4069.0137287*T - 0.0103200*T*T
+                - T*T*T/80053 + T*T*T*T/18999000;            // mean longitude of perigee
+    // Mean apogee (Lilith) projected onto ecliptic through mean node and
+    // mean inclination 5.145396 deg (Swiss Ephemeris convention).
+    var u = (perigee + 180 - node) * Math.PI / 180;
+    var inc = 5.145396 * Math.PI / 180;
+    var lilith = node + Math.atan2(Math.sin(u) * Math.cos(inc), Math.cos(u)) * 180 / Math.PI;
+    return {
+      NorthNode: { lon: norm360(node), lat: 0, retrograde: true },
+      SouthNode: { lon: norm360(node + 180), lat: 0, retrograde: true },
+      Lilith:    { lon: norm360(lilith), lat: Math.asin(Math.sin(u)*Math.sin(inc))*180/Math.PI, retrograde: false }
+    };
+  }
+
+  function fixedStars(date) {
+    return FIXED_STARS.map(function (s) {
+      var lam = s.lon * Math.PI / 180, bet = s.lat * Math.PI / 180;
+      var ecl = [Math.cos(bet)*Math.cos(lam), Math.cos(bet)*Math.sin(lam), Math.sin(bet)];
+      var eqj = rot(rotECL_EQJ, ecl);
+      var ec = A.Ecliptic(new A.Vector(eqj[0], eqj[1], eqj[2], A.MakeTime(date)));
+      return { name: s.name, lon: norm360(ec.elon), lat: ec.elat };
+    });
+  }
+
+  function positions(date) {
+    var out = {};
+    SMALL.forEach(function (b) {
+      var p = smallBodyLonLat(b, date);
+      var before = smallBodyLonLat(b, new Date(date.getTime() - 0.25*864e5)).lon;
+      var after  = smallBodyLonLat(b, new Date(date.getTime() + 0.25*864e5)).lon;
+      var rate = (((after - before + 540) % 360) - 180) / 0.5; // deg/day
+      out[b] = { lon: p.lon, lat: p.lat, distAU: p.distAU, retrograde: rate < 0, rate: rate };
+    });
+    var mp = meanPoints(date);
+    var mpB = meanPoints(new Date(date.getTime() - 0.25*864e5));
+    var mpA = meanPoints(new Date(date.getTime() + 0.25*864e5));
+    ['NorthNode','SouthNode','Lilith'].forEach(function (k) {
+      var r = (((mpA[k].lon - mpB[k].lon + 540) % 360) - 180) / 0.5; // deg/day
+      mp[k].rate = r; mp[k].retrograde = r < 0; out[k] = mp[k];
+    });
+    return out;
+  }
+
+  return { positions: positions, fixedStars: fixedStars,
+           /* true when reaching t needs fresh integration (cold span) */
+           needsBuild: function (tMs) {
+             var d = (tMs - EPOCH_MS) / 864e5;
+             return d > builtTo.pos - 1 || d < builtTo.neg + 1;
+           } };
+}
+
+return createAddedBodies(A);
+})();
 
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
 function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
@@ -532,16 +815,40 @@ function bisect(f, a, b){
 }
 /* Everything a reading needs about one instant, computed once. */
 function snapshot(t){
-  var date = new Date(t), s = {t:t, at:{}, rx:{}, rates:{}};
-  ALL_BODIES.forEach(function(b){
+  var date = new Date(t), s = {t:t, at:{}, rx:{}, rates:{}, added:false, stars:[]};
+  CORE_BODIES.forEach(function(b){
     var p = pos(b,date);
     s.at[b] = {lon:dispLon(p.lon,t), lat:p.lat, tropical:p.lon};
     s.rates[b] = rate(b,t);
   });
   PLANETS.forEach(function(b){ s.rx[b] = s.rates[b] < 0; });
+  if(ADDED_READY){
+    var ap = AB.positions(date);
+    ADDED_BODIES.forEach(function(b){
+      s.at[b] = {lon:dispLon(ap[b].lon,t), lat:ap[b].lat, tropical:ap[b].lon};
+      s.rates[b] = ap[b].rate;
+      s.rx[b] = ap[b].retrograde;
+    });
+    s.added = true;
+    s.stars = starConjunctions(s, date);
+  }
   s.phase = A.MoonPhase(date); /* 0 new, 90 first quarter, 180 full */
   s.illum = A.Illumination(A.Body.Moon, date).phase_fraction;
   return s;
+}
+/* Fixed stars colour the prose by conjunction within 1° to any of the
+   eighteen bodies and points — no glyph, never in the chord. Orb is
+   zodiac-invariant: star and body shift together under sidereal. */
+function starConjunctions(s, date){
+  var out = [];
+  AB.fixedStars(date).forEach(function(star){
+    ALL_BODIES.forEach(function(b){
+      if(!s.at[b]) return;
+      var orb = Math.abs(norm180(s.at[b].tropical - star.lon));
+      if(orb <= 1) out.push({body:b, star:star.name, orb:orb});
+    });
+  });
+  return out.sort(function(x,y){ return x.orb-y.orb; });
 }
 function phaseName(phase){
   /* the named quarters only when the Moon is actually near one (about a day) */
@@ -554,9 +861,9 @@ function phaseName(phase){
   return "waning crescent";
 }
 function aspectsAt(s){
-  var out = [];
-  for(var i=0;i<ALL_BODIES.length;i++) for(var j=i+1;j<ALL_BODIES.length;j++){
-    var a=ALL_BODIES[i], b=ALL_BODIES[j];
+  var out = [], bodies = ALL_BODIES.filter(function(b){ return s.at[b]; });
+  for(var i=0;i<bodies.length;i++) for(var j=i+1;j<bodies.length;j++){
+    var a=bodies[i], b=bodies[j];
     var diff = norm180(s.at[a].lon - s.at[b].lon), sep = Math.abs(diff);
     ASPECTS.forEach(function(asp){
       var orb = Math.abs(sep - asp.angle);
@@ -568,12 +875,20 @@ function aspectsAt(s){
                  : sep===180 ? -Math.abs(rel)
                  : Math.sign(diff)*rel;
         out.push({a:a,b:b,name:asp.name,sym:asp.sym,h:asp.h,minor:!!asp.minor,
+                  structural:asp.name==="opposite" &&
+                    ((a==="NorthNode"&&b==="SouthNode")||(a==="SouthNode"&&b==="NorthNode")),
                   angleLabel:asp.angleLabel||"",orb:orb,
                   applying:orb>0 && Math.sign(sep-asp.angle)*dsep < 0});
       }
     });
   }
-  return out.sort(function(x,y){ return x.orb-y.orb; });
+  /* orb order; exact ties (node-axis pairs) keep pair order, so the chord
+     is identical under either zodiac down to ordering */
+  out.forEach(function(x,i){ x.seq = i; });
+  return out.sort(function(x,y){
+    var d = Math.round(x.orb*1e9) - Math.round(y.orb*1e9);
+    return d || x.seq-y.seq;
+  });
 }
 
 /* ---------- formatting ---------- */
@@ -681,7 +996,7 @@ function skyLayers(s, focus, event){
   var standing = standingOf(event);
   var where = focus.map(function(b){
     var p = s.at[b], si = signOf(p.lon);
-    return '<span class="sym">'+SYMBOLS[b]+'</span> <b>'+b+'</b> at '+SIGN_GLYPHS[si]+' '+place(p.lon)
+    return '<span class="sym">'+SYMBOLS[b]+'</span> <b>'+bodyName(b)+'</b> at '+SIGN_GLYPHS[si]+' '+place(p.lon)
       + (b===standing ? '<span class="rx-badge stationary-badge">stationary</span>'
          : s.rx[b] ? '<span class="rx-badge">℞ retrograde</span>' : "")
       + ' <span class="dim">· '+ELEMENTS[si]+' · λ '+roundedLon(p.lon).toFixed(2)+'°'
@@ -689,21 +1004,23 @@ function skyLayers(s, focus, event){
   }).join("<br>");
 
   var moon = '<span class="sym">☽</span> <b>'+phaseName(s.phase)+'</b> at '+SIGN_GLYPHS[signOf(s.at.Moon.lon)]+' '+place(s.at.Moon.lon)
-    + ' <span class="dim">· '+Math.round(s.illum*100)+'% illuminated · '+s.phase.toFixed(0)+'° through the lunation</span>';
+    + ' <span class="dim">· '+Math.round(s.illum*100)+'% illuminated · '+Math.floor(s.phase)+'° through the lunation</span>';
 
   var asps = aspectsAt(s), register = registerFromPhase(s.phase);
   var aspHTML = asps.length
     ? '<div class="dim" style="font-size:12.5px;margin-bottom:7px">Voiced at lunar register '+register
-      + ' — each aspect’s harmonic is the root, the Moon’s register the octave.</div>'
+      + ' — each aspect’s harmonic is the root, the Moon’s register the octave.'
+      + (s.added ? "" : ADDED_FAILED ? ' Added bodies could not be computed in this browser ('+esc(ADDED_FAILED)+').' : ' Added bodies still computing.') + '</div>'
       + '<ul class="aspect-list">'+asps.map(function(x){
-        return '<li><div class="asp-main"><span><span class="sym">'+SYMBOLS[x.a]+'</span> '+x.a
+        return '<li><div class="asp-main"><span><span class="sym">'+SYMBOLS[x.a]+'</span> '+bodyName(x.a)
              + ' <span class="sign-sym">'+SIGN_GLYPHS[signOf(s.at[x.a].lon)]+'</span> '
              + (x.sym ? x.sym+' ' : "")+x.name+(x.minor ? ' <span class="dim">'+x.angleLabel+'</span>' : "")
-             + ' <span class="sym">'+SYMBOLS[x.b]+'</span> '+x.b
+             + ' <span class="sym">'+SYMBOLS[x.b]+'</span> '+bodyName(x.b)
              + ' <span class="sign-sym">'+SIGN_GLYPHS[signOf(s.at[x.b].lon)]+'</span></span>'
              + '<span class="orb">'+(x.orb<1/120 ? "exact" : degMin(x.orb)+" orb")+'</span></div>'
              + '<div class="asp-glyph"><span class="dim">'+ordinal(x.h)+' harmonic'
-             + (x.minor ? ", minor" : "")+' · sounds</span> '+chordText(x, register)+'</div></li>';
+             + (x.minor ? ", minor" : "")+(x.structural ? ", structural grounding" : "")
+             + ' · sounds</span> '+chordText(x, register)+'</div></li>';
       }).join("")+'</ul>'
     : '<span class="dim">No major aspect within a '+ORB+'° orb and no minor harmonic within 1° — the chord is silent, the bodies stand apart.</span>';
 
@@ -731,11 +1048,13 @@ function synthesis(t, s, focus, layers, standing){
   var line = "The path resolves into "+glyphText(root)+", and it lands with "
     + (anchor==="Sun"||anchor==="Moon" ? "the " : "") + anchor+" at "+place(p.lon)
     + " — "+ELEMENTS[si]+" — under a "+(/Moon$/.test(phaseName(s.phase)) ? phaseName(s.phase) : phaseName(s.phase)+" Moon")+" in "+SIGNS[signOf(s.at.Moon.lon)]+".";
-  if(layers.aspects.length){
-    var x = layers.aspects[0];
-    line += " Tightest in the chord: "+x.a+" "+x.name+" "+x.b
-          + (x.orb<1/120 ? ", exact" : ", "+degMin(x.orb)+" from exact")
-          + ", sounding "+chordText(x, registerFromPhase(s.phase))+".";
+  var tight = layers.aspects.filter(function(x){ return !x.structural; })[0];
+  if(tight){
+    line += " Tightest in the chord: "+the(tight.a)+" "+tight.name+" "+the(tight.b)
+          + (tight.orb<1/120 ? ", exact" : ", "+degMin(tight.orb)+" from exact")
+          + ", sounding "+chordText(tight, registerFromPhase(s.phase))+".";
+  } else if(layers.aspects.length){
+    line += " The chord holds only the node axis, sounding as structural grounding.";
   } else {
     line += " The chord is silent — no major aspect within "+ORB+"°, no minor harmonic within 1°.";
   }
@@ -784,8 +1103,36 @@ var PLANET_THEMES = {
   Saturn:"structure, time, the limit that shapes",
   Uranus:"rupture, awakening, the sudden break in pattern",
   Neptune:"dissolution, dream, the boundary thinning",
-  Pluto:"death and return, power under the surface"
+  Pluto:"death and return, power under the surface",
+  Chiron:"the wounded healer, structure injured into knowledge",
+  Ceres:"nurture and sustenance, attachment, loss and return",
+  Pallas:"wisdom and strategy, pattern seen whole and woven into just form",
+  Juno:"commitment and partnership, the contract between fields",
+  Vesta:"devotion and focus, the sacred flame tended into wholeness",
+  NorthNode:"growth direction and appetite, the pull toward the unfamiliar",
+  SouthNode:"habit and the familiar, the default collapse already known",
+  Lilith:"shadow and exile, raw instinct, the cut-away function still carried"
 };
+var STAR_THEMES = {
+  "Alcyone":"sorrow, mourning, seasonal turning — the mourning sisters, grief and return, the cluster that marks a turning of the year",
+  "Algol":"intensity, danger, the severed head — Medusa’s gaze, power that petrifies what meets it unmediated",
+  "Aldebaran":"royal star, integrity, honour — the bull’s eye, watcher at the spring gate, seeing that must be answered for",
+  "Sirius":"success, ambition, the brightest star — Sopdet and Isis, the flood star, resurrection carried on a river’s rising",
+  "Regulus":"royal star, honour, success, the fall after pride — the lion’s heart, sovereignty externally unwoundable, and the price of that hide",
+  "Spica":"gift, harvest, protection — the grain in the maiden’s hand, harvest that remains after justice has left the earth",
+  "Arcturus":"prosperity through guarding, the pathfinder — bear-guardian, watchfulness over a transformed form, keeper at the edge of the turning",
+  "Antares":"royal star, intensity, success shadowed by ruthlessness — the scorpion’s heart, rival of Mars, the sting held in reserve opposite the hunter",
+  "Galactic Centre":"orientation, the galactic core — rotation centre of the galaxy, geometry real, a hinge rather than a source of messages",
+  "Fomalhaut":"royal star, fame, idealism, vision — the fish’s mouth, watcher at the winter gate, vision carried through dissolution"
+};
+function starText(s){
+  if(!s.stars || !s.stars.length) return "";
+  return " Fixed-star colour, sounding no glyph: " + s.stars.map(function(x){
+    return "<b>"+bodyName(x.body)+" conjunct "+x.star+"</b> ("
+      + (x.orb<1/120 ? "exact" : degMin(x.orb)+" orb")+") — "+STAR_THEMES[x.star]
+      + ", colouring "+the(x.body)+"’s "+PLANET_THEMES[x.body]+".";
+  }).join(" ");
+}
 var SIGN_THEMES = [
   "ignition, initiative, the first push",
   "embodiment, value, what endures",
@@ -816,7 +1163,9 @@ function joinList(a){
   if(a.length<=1) return a.join("");
   return a.slice(0,-1).join(", ")+" and "+a[a.length-1];
 }
-function the(b){ return (b==="Sun"||b==="Moon" ? "the " : "")+b; }
+function the(b){
+  return (b==="Sun"||b==="Moon"||MEAN_BODIES[b] ? "the " : "")+bodyName(b);
+}
 function dignitiesOf(b, si){
   var out = [], modern = MODERN[b] ? " (modern ruler)" : "";
   if(DOMICILE[b].indexOf(si)>=0) out.push({kind:"domicile"+modern, good:true});
@@ -827,7 +1176,7 @@ function dignitiesOf(b, si){
 }
 function balance(s, keys, of){
   var counts = {}; keys.forEach(function(k){ counts[k]=0; });
-  ALL_BODIES.forEach(function(b){ counts[of[signOf(s.at[b].lon)]]++; });
+  CORE_BODIES.forEach(function(b){ counts[of[signOf(s.at[b].lon)]]++; });
   var max = Math.max.apply(null, keys.map(function(k){ return counts[k]; }));
   return {counts:counts, max:max,
     dominant:keys.filter(function(k){ return counts[k]===max; }),
@@ -923,7 +1272,7 @@ function interpretationHTML(t, s, focus, layers, event, long){
   var mo = balance(s, ["cardinal","fixed","mutable"], MODALITIES);
   var variant = Math.abs(Math.floor(s.at.Sun.lon + s.at.Moon.lon*2 + t/DAY)) % 3;
   var dignified = [], debilitated = [];
-  ALL_BODIES.forEach(function(b){
+  CORE_BODIES.forEach(function(b){
     var si = signOf(s.at[b].lon);
     dignitiesOf(b,si).forEach(function(d){
       (d.good ? dignified : debilitated).push({body:b, kind:d.kind, place:place(s.at[b].lon)});
@@ -975,7 +1324,8 @@ function interpretationHTML(t, s, focus, layers, event, long){
   /* the alignment chord, Moon, retrogrades — tightest three aspects,
      major or minor, cross-referenced planet-in-sign against glyph */
   var register = registerFromPhase(s.phase), seenHarmonic = {};
-  var asps = layers.aspects.slice(0, 3);
+  var pool = layers.aspects.filter(function(x){ return !x.structural; });
+  var asps = pool.slice(0, 3);
   var aspText = asps.length
     ? "The alignment chord sounds at lunar register "+register+" ("+(s.phase>=180?"waning":"waxing")
       +"), each aspect’s harmonic giving the root and the Moon’s register the octave. "
@@ -984,11 +1334,14 @@ function interpretationHTML(t, s, focus, layers, event, long){
           seenHarmonic[x.h] = occurrence + 1;
           return aspectSentence(x, s, register, occurrence);
         }).join(" ")
-      + (layers.aspects.length>asps.length
-          ? " "+(layers.aspects.length-asps.length)+" more contact"+(layers.aspects.length-asps.length>1?"s hold":" holds")
+      + (pool.length>asps.length
+          ? " "+(pool.length-asps.length)+" more contact"+(pool.length-asps.length>1?"s hold":" holds")
             +" behind these in the chord — majors within "+ORB+"°, minor harmonics within 1° — each sounded in the list below."
           : "")
-    : "The alignment chord is silent: no major aspect within "+ORB+"° and no minor harmonic within 1°, so the moment is read by placement and dignity rather than by contact.";
+    : (layers.aspects.length
+        ? "The alignment chord holds only the node axis, North Node opposite South Node, sounding as structural grounding — appetite against habit, the frame the rest of the sky is read inside."
+        : "The alignment chord is silent: no major aspect within "+ORB+"° and no minor harmonic within 1°, so the moment is read by placement and dignity rather than by contact.");
+  aspText += starText(s);
   var retroText = ((event && event.kind==="station" && layers.retro.length) ? cap(the(focus[0]))+" stands at its station, neither direct nor retrograde. " : "") + (layers.retro.length
     ? cap(joinList(layers.retro.map(function(b){ return "<b>"+b+"</b> retrograde in "+SIGNS[signOf(s.at[b].lon)]+" ("+RETRO_WORK[b]+")"; })))+"."
     : (event && event.kind==="station"
@@ -1039,20 +1392,27 @@ function readingHTML(t, event, expanded, long){
 
 /* ---------- sky display ---------- */
 function positionsHTML(s, standing){
-  return ALL_BODIES.map(function(b){
-    var p = s.at[b], rx = !!s.rx[b] && b!==standing, stationary = b===standing;
-    return '<div class="body-row">'
+  var rows = ALL_BODIES.filter(function(b){ return s.at[b]; }).map(function(b){
+    var p = s.at[b], rx = !!s.rx[b] && b!==standing, stationary = b===standing, mean = !!MEAN_BODIES[b];
+    var badges = (stationary?'<span class="rx-badge stationary-badge" style="margin:2px 0 3px">stationary</span>'
+         :rx?'<span class="rx-badge" style="margin:2px 0 3px">℞ retrograde</span>':"")
+      + (mean?'<span class="mean-badge" style="margin:2px 0 3px'+((stationary||rx)?" 6px":"")+'">mean</span>':"");
+    return (b==="Chiron" ? '<div class="body-group">Added bodies and points</div>' : "")
+      + '<div class="body-row">'
       + '<div class="body-sym'+(b==="Moon"?" moon":"")+'">'+SYMBOLS[b]+'</div>'
-      + '<div><div class="body-name">'+b+'</div>'
-      + (stationary?'<div><span class="rx-badge stationary-badge" style="margin:2px 0 3px">stationary</span></div>'
-         :rx?'<div><span class="rx-badge" style="margin:2px 0 3px">℞ retrograde</span></div>':"")
+      + '<div><div class="body-name">'+bodyName(b)+'</div>'
+      + (badges?'<div>'+badges+'</div>':"")
       + '<div class="body-sub">λ '+roundedLon(p.lon).toFixed(2)+'°'+(b!=="Sun"?' · lat '+(p.lat>=0?"+":"")+p.lat.toFixed(2)+'°':"")+'</div></div>'
       + '<div class="body-pos"><span class="deg">'+degInSign(p.lon)+'</span><br><span class="sign">'+SIGN_GLYPHS[signOf(p.lon)]+' '+SIGNS[signOf(p.lon)]+'</span></div>'
       + '</div>';
   }).join("");
+  if(!s.added) rows += ADDED_FAILED
+    ? '<div class="computing-row">Chiron, Ceres, Pallas, Juno, Vesta, the mean nodes and mean Lilith could not be computed in this browser ('+esc(ADDED_FAILED)+'). The Sun–Pluto sky above stands.</div>'
+    : '<div class="computing-row">Chiron, Ceres, Pallas, Juno, Vesta, the mean nodes and mean Lilith are computing — integrating from JPL state vectors…</div>';
+  return rows;
 }
 function moonLine(s){
-  return '☽ <b>'+phaseName(s.phase)+'</b> · '+Math.round(s.illum*100)+'% illuminated · '+s.phase.toFixed(0)+'° through the lunation';
+  return '☽ <b>'+phaseName(s.phase)+'</b> · '+Math.round(s.illum*100)+'% illuminated · '+Math.floor(s.phase)+'° through the lunation';
 }
 function wheelSVG(s, label, standing){
   var C=210, R=196, Rsign=172, Rinner=148;
@@ -1075,24 +1435,45 @@ function wheelSVG(s, label, standing){
     var t1=xy(d,Rinner), t2=xy(d,Rinner+6);
     out += '<line x1="'+t1[0].toFixed(1)+'" y1="'+t1[1].toFixed(1)+'" x2="'+t2[0].toFixed(1)+'" y2="'+t2[1].toFixed(1)+'" stroke="#1d212e"/>';
   }
-  /* de-conflict crowded bodies onto inner tiers */
-  var plotted = ALL_BODIES.map(function(b){ return {body:b, lon:s.at[b].lon, rx:!!s.rx[b] && b!==standing, stationary:b===standing}; })
+  /* the node axis, drawn as the structural frame it is */
+  if(s.at.NorthNode && s.at.SouthNode){
+    var n1=xy(s.at.NorthNode.lon,Rinner-4), n2=xy(s.at.SouthNode.lon,Rinner-4);
+    out += '<line x1="'+n1[0].toFixed(1)+'" y1="'+n1[1].toFixed(1)+'" x2="'+n2[0].toFixed(1)+'" y2="'+n2[1].toFixed(1)+'" stroke="#343a4e" stroke-dasharray="3 5"/>';
+  }
+  /* de-conflict crowded bodies onto inner tiers; added bodies smaller */
+  var plotted = ALL_BODIES.filter(function(b){ return s.at[b]; })
+                          .map(function(b){ return {body:b, lon:s.at[b].lon, rx:!!s.rx[b] && b!==standing, stationary:b===standing}; })
                           .sort(function(x,y){return x.lon-y.lon;});
-  var tiers = [128,104,80], lastAt = [-99,-99,-99];
+  var tiers = [132,111,90,69], lastAt = [-99,-99,-99,-99];
   plotted.forEach(function(p){
     var tier = 0;
-    while(tier<2 && Math.abs(norm180(p.lon-lastAt[tier])) < 11) tier++;
+    while(tier<3 && Math.abs(norm180(p.lon-lastAt[tier])) < 10.5) tier++;
     lastAt[tier] = p.lon;
     var k1=xy(p.lon,Rinner), k2=xy(p.lon,Rinner-9);
     out += '<line x1="'+k1[0].toFixed(1)+'" y1="'+k1[1].toFixed(1)+'" x2="'+k2[0].toFixed(1)+'" y2="'+k2[1].toFixed(1)+'" stroke="#8a7340"/>';
     var g=xy(p.lon, tiers[tier]);
-    var cls = "wheel-planet" + (p.body==="Sun"?" sun":p.body==="Moon"?" moon":p.stationary?" stationary":p.rx?" rx":"");
-    out += '<text class="'+cls+'" x="'+g[0].toFixed(1)+'" y="'+g[1].toFixed(1)+'" text-anchor="middle" dominant-baseline="central"><title>'+p.body+" "+place(p.lon)+(p.stationary?" stationary":p.rx?" retrograde":"")+'</title>'+SYMBOLS[p.body]+'</text>';
+    var cls = "wheel-planet" + (ADDED_BODIES.indexOf(p.body)>=0?" added":"")
+      + (p.body==="Sun"?" sun":p.body==="Moon"?" moon":p.stationary?" stationary":p.rx?" rx":"");
+    out += '<text class="'+cls+'" x="'+g[0].toFixed(1)+'" y="'+g[1].toFixed(1)+'" text-anchor="middle" dominant-baseline="central"><title>'+bodyName(p.body)+" "+place(p.lon)+(MEAN_BODIES[p.body]?" mean":"")+(p.stationary?" stationary":p.rx?" retrograde":"")+'</title>'+SYMBOLS[p.body]+'</text>';
   });
   return out + '</svg>';
 }
 
-function renderSky(){
+function renderSky(periodic){
+  /* The 60-second tick must not pull the ground from under a keyboard or
+     screen-reader user reading Today's reading: skip it while focus is
+     inside, and the next tick after focus leaves brings the sky current.
+     Forced re-renders (zone, zodiac, added bodies landing) restore focus
+     to the equivalent element instead. */
+  var readingEl = $("today-reading"), active = document.activeElement;
+  var focusInside = !!(active && readingEl && readingEl.contains(active));
+  if(periodic && focusInside) return;
+  var focusMark = null;
+  if(focusInside){
+    var focusables = readingEl.querySelectorAll("a[href],button,summary,input,select,[tabindex]");
+    focusMark = {index:Array.prototype.indexOf.call(focusables, active),
+                 tag:active.tagName, text:(active.textContent||"").trim()};
+  }
   var now = Date.now(), s = snapshot(now);
   $("sky-note").textContent = "geocentric ecliptic longitude · "+zodiacLabel(now)+" zodiac";
   $("zodiac-note").textContent = ZODIAC==="sidereal"
@@ -1101,12 +1482,19 @@ function renderSky(){
   $("now").innerHTML = "<b>"+esc(F.now.format(new Date(now)))+"</b> · "+esc(TZ);
   $("sky-list").innerHTML = positionsHTML(s);
   $("moon-line").innerHTML = moonLine(s);
-  $("wheel").innerHTML = wheelSVG(s, "Zodiac wheel with current planetary positions");
+  $("wheel").innerHTML = wheelSVG(s, "Zodiac wheel with current positions");
   var wasOpen = !!document.querySelector("#today-reading details[open]");
   var ymd = localYMD(now);
   $("today-reading").innerHTML =
     '<div class="r-title">Today’s reading — '+ymd.m+'/'+ymd.d+'/'+ymd.y+'</div>' + readingHTML(now, null, false, true);
   if(wasOpen){ var det=document.querySelector("#today-reading details"); if(det) det.open=true; }
+  if(focusMark){
+    var next = readingEl.querySelectorAll("a[href],button,summary,input,select,[tabindex]"), target = null;
+    for(var i=0;i<next.length;i++)
+      if(next[i].tagName===focusMark.tag && (next[i].textContent||"").trim()===focusMark.text){ target=next[i]; break; }
+    if(!target && focusMark.index>=0) target = next[focusMark.index];
+    if(target){ try{ target.focus({preventScroll:true}); }catch(e){ target.focus(); } }
+  }
 }
 
 /* ---------- events, for any window ---------- */
@@ -1201,6 +1589,16 @@ function computeEvents(start, end){
 
 /* ---------- state ---------- */
 var EVENTS = [], FILTER = "all", MONTH_KEY = null, LOOKUP = null, EVENTS_READY = false, EVENTS_START = 0, EVENTS_END = 0, NEXT_KEY = null;
+/* A cold lookup integrates behind a 30 ms timeout; anything newer — another
+   lookup, a zone or zodiac change, Back to now — increments LOOKUP_SEQ so
+   the pending timeout aborts instead of overwriting the newer state. */
+var LOOKUP_SEQ = 0, PENDING_LOOKUP = null;
+function cancelPendingLookup(){
+  if(!PENDING_LOOKUP) return;
+  LOOKUP_SEQ++; PENDING_LOOKUP = null;
+  if(LOOKUP) renderLookup();
+  else { $("lookup-result").innerHTML = ""; $("lookup-status").textContent = ""; }
+}
 
 function eventCard(e, now, isNext){
   return '<article class="card event'+(isNext?" next-card":"")+'">'
@@ -1335,11 +1733,61 @@ function renderLookup(){
 }
 function openMoment(t, event, scroll, opts){
   opts = opts || {};
-  LOOKUP = {t:t, event:event||null, nearby:computeEvents(t-45*DAY, t+45*DAY),
-            dateOnly:!!opts.dateOnly, ymd:opts.ymd||null, notice:opts.notice||null};
-  setLookupInputs(t, !LOOKUP.dateOnly);
-  $("lookup-error").textContent = "";
-  renderLookup();
+  /* Nearby-events Open hops are not bounded by the date form: past the
+     design range the integration throws, so refuse here, plainly, before
+     any computing card can hang. The margin covers zone offsets at the
+     1800/2200 calendar edges. */
+  if(t < Date.UTC(1799,11,31) || t > Date.UTC(2201,0,2)){
+    cancelPendingLookup();
+    $("lookup-error").textContent = "That moment is outside 1800–2200.";
+    $("lookup-section").scrollIntoView({block:"start"});
+    return;
+  }
+  var seq;
+  if(opts.seq !== undefined){
+    if(opts.seq !== LOOKUP_SEQ) return; /* superseded while computing */
+    seq = opts.seq;
+  } else {
+    seq = ++LOOKUP_SEQ;
+  }
+  if(ADDED_READY && !opts.force && AB.needsBuild(t)){
+    /* cold span: paint the computing state, integrate, then read */
+    PENDING_LOOKUP = {seq:seq, t:t, event:event||null, dateOnly:!!opts.dateOnly,
+                      ymd:opts.ymd||null, notice:opts.notice||null};
+    setLookupInputs(t, !opts.dateOnly);
+    $("lookup-error").textContent = "";
+    $("lookup-status").textContent = "Computing the added bodies for "+F.date.format(new Date(t))+"…";
+    $("lookup-result").innerHTML = '<div class="card computing">Computing Chiron, the asteroids, the mean nodes and mean Lilith for this moment — integrating from JPL state vectors…</div>';
+    if(scroll) $("lookup-section").scrollIntoView({block:"start"});
+    setTimeout(function(){
+      if(seq !== LOOKUP_SEQ) return; /* a newer action owns the lookup now */
+      PENDING_LOOKUP = null;
+      var tt = t, notice = opts.notice||null;
+      if(opts.dateOnly && opts.ymd){
+        /* the zone may have changed under us: a date-only lookup names a
+           calendar date, so re-read it at noon where the reader now stands */
+        tt = wallToInstant(opts.ymd.y, opts.ymd.m, opts.ymd.d, 12, 0);
+        notice = wallNotice(opts.ymd.y, opts.ymd.m, opts.ymd.d, 12, 0, tt);
+      }
+      openMoment(tt, event, false, {dateOnly:opts.dateOnly, ymd:opts.ymd, notice:notice, force:true, seq:seq});
+    }, 30);
+    return;
+  }
+  PENDING_LOOKUP = null;
+  try {
+    LOOKUP = {t:t, event:event||null, nearby:computeEvents(t-45*DAY, t+45*DAY),
+              dateOnly:!!opts.dateOnly, ymd:opts.ymd||null, notice:opts.notice||null};
+    setLookupInputs(t, !LOOKUP.dateOnly);
+    $("lookup-error").textContent = "";
+    renderLookup();
+  } catch(err){
+    /* integration failure surfaces as an error, never an eternal computing card */
+    LOOKUP = null;
+    $("lookup-error").textContent = "That moment could not be computed ("+(err.message||err)+").";
+    $("lookup-status").textContent = "That moment could not be computed.";
+    $("lookup-result").innerHTML = '<div class="card empty">That moment could not be computed in this browser ('+esc(err.message||err)+'). The sky above still stands.</div>';
+    return;
+  }
   if(scroll){
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     $("lookup-section").scrollIntoView({behavior: reduce ? "auto" : "smooth", block:"start"});
@@ -1353,6 +1801,10 @@ function applyZone(name, quiet){
     if(!quiet) $("tz-error").textContent = "That is not a time zone this browser knows. Pick one from the list — they run by city, like Europe/London.";
     return false;
   }
+  /* a zone change supersedes a pending cold lookup; it is re-issued below
+     in the new zone so its date-only noon is recomputed, not carried over */
+  var pending = PENDING_LOOKUP;
+  if(pending){ LOOKUP_SEQ++; PENDING_LOOKUP = null; }
   TZ = zone;
   makeFormatters();
   $("tz-input").value = TZ;
@@ -1376,6 +1828,16 @@ function applyZone(name, quiet){
     }
     renderLookup();
   } else { setLookupInputs(Date.now(), false); }
+  if(pending){
+    if(pending.dateOnly && pending.ymd){
+      var pt = wallToInstant(pending.ymd.y, pending.ymd.m, pending.ymd.d, 12, 0);
+      openMoment(pt, pending.event, false, {dateOnly:true, ymd:pending.ymd,
+        notice:wallNotice(pending.ymd.y, pending.ymd.m, pending.ymd.d, 12, 0, pt)});
+    } else {
+      openMoment(pending.t, pending.event, false,
+        {dateOnly:pending.dateOnly, ymd:pending.ymd, notice:null});
+    }
+  }
   return true;
 }
 
@@ -1388,11 +1850,12 @@ $("tz-utc").addEventListener("click", function(){ applyZone("UTC"); });
 $("lookup-form").addEventListener("submit", function(ev){
   ev.preventDefault();
   var d = $("lookup-date").value, time = $("lookup-time").value;
-  if(!d){ $("lookup-error").textContent = "Choose a date first."; return; }
+  if(!d){ cancelPendingLookup(); $("lookup-error").textContent = "Choose a date first."; return; }
   var parts = d.split("-").map(Number);
   var hh = 12, mm = 0;
   if(time){ var tp = time.split(":").map(Number); hh = tp[0]; mm = tp[1]||0; }
   if(parts[0] < 1800 || parts[0] > 2200){
+    cancelPendingLookup();
     $("lookup-error").textContent = "The ephemeris is held to 1800–2200 here, where its positions stay trustworthy.";
     return;
   }
@@ -1405,6 +1868,7 @@ $("lookup-form").addEventListener("submit", function(ev){
   catch(err){ $("lookup-error").textContent = "That moment could not be computed ("+(err.message||err)+")."; }
 });
 $("lookup-now").addEventListener("click", function(){
+  LOOKUP_SEQ++; PENDING_LOOKUP = null; /* a pending cold lookup must not land after this */
   LOOKUP = null; $("lookup-error").textContent = "";
   setLookupInputs(Date.now(), false); renderLookup();
 });
@@ -1444,6 +1908,10 @@ $("jump-form").addEventListener("submit", function(ev){
 
 function setZodiac(mode){
   if(mode===ZODIAC) return;
+  /* a zodiac change supersedes a pending cold lookup; re-issued below so
+     it lands in the new zodiac rather than overwriting it afterwards */
+  var pending = PENDING_LOOKUP;
+  if(pending){ LOOKUP_SEQ++; PENDING_LOOKUP = null; }
   ZODIAC = mode;
   $("zod-tropical").setAttribute("aria-pressed", mode==="tropical"?"true":"false");
   $("zod-sidereal").setAttribute("aria-pressed", mode==="sidereal"?"true":"false");
@@ -1462,14 +1930,36 @@ function setZodiac(mode){
       }
     }, 30);
   } else if(LOOKUP){ renderLookup(); }
+  if(pending) openMoment(pending.t, pending.event, false,
+    {dateOnly:pending.dateOnly, ymd:pending.ymd, notice:pending.notice});
 }
 $("zod-tropical").addEventListener("click", function(){ setZodiac("tropical"); });
 $("zod-sidereal").addEventListener("click", function(){ setZodiac("sidereal"); });
 
 makeFormatters();
 applyZone(DETECTED, true);
-setInterval(function(){ renderSky(); tickCountdown(); }, 60000);
+setInterval(function(){ renderSky(true); tickCountdown(); }, 60000);
 setInterval(tickCountdown, 15000);
+
+/* Added bodies integrate lazily after first paint — the Sun-Pluto sky
+   stands immediately, the eighteen complete a beat later. The span built
+   covers today and the event year; colder lookups integrate on demand. */
+setTimeout(function(){
+  try{
+    AB.positions(new Date(Date.now()+400*DAY));
+    ADDED_READY = true;
+    renderSky();
+    if(EVENTS_READY){ renderNext(); renderEvents(); }
+    if(LOOKUP) renderLookup();
+  }catch(err){
+    /* surface it: the positions list and chord note show this instead of
+       an eternal computing state; the Sun–Pluto sky stands */
+    ADDED_FAILED = String(err.message||err);
+    renderSky();
+    if(EVENTS_READY){ renderNext(); renderEvents(); }
+    if(LOOKUP) renderLookup();
+  }
+}, 30);
 
 /* let the sky paint first; the year-scan takes a moment */
 setTimeout(function(){
